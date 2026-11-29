@@ -52,12 +52,12 @@ export default function StoreHeader() {
               </div>
 
               <Link className="oro-mega-feature" href={productLink} prefetch>
-                <img src="/atelier-hero.png" alt="Explore the ORO everyday collection" />
+                <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1000&q=85" alt="An effortless everyday outfit styled outdoors" loading="lazy" />
                 <span>Shop <strong>the everyday edit</strong></span>
               </Link>
 
               <Link className="oro-mega-feature" href={productLink} prefetch>
-                <img src="/atelier-hero.png" alt="Explore ORO bags and accessories" />
+                <img src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1000&q=85" alt="A structured leather handbag in a warm neutral tone" loading="lazy" />
                 <span>Find your <strong>everyday carry</strong></span>
               </Link>
             </div>
