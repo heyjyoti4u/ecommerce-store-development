@@ -7,13 +7,17 @@ export const metadata: Metadata = {
   title: 'ORO — Everyday clothes & considered accessories',
   description: 'Shop thoughtfully made clothes, bags and accessories from ORO. Everyday pieces, shipped across India with prices in INR.',
   applicationName: 'ORO',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'ORO',
+  },
   icons: {
     icon: [
-      { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
-      { url: '/icon-dark-32x32.png', media: '(prefers-color-scheme: dark)' },
-      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/oro-app-icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/oro-app-icon.svg', type: 'image/svg+xml' },
     ],
-    apple: '/apple-icon.png',
+    apple: '/oro-apple-icon.png',
   },
 }
 

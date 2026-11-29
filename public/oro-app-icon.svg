@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#f8f7f3"/>
+  <text x="256" y="245" fill="#29382f" font-family="Georgia, 'Times New Roman', serif" font-size="112" font-weight="600" letter-spacing="12" text-anchor="middle" dominant-baseline="middle">ORO</text>
+  <path d="M112 355h288" fill="none" stroke="#94704f" stroke-width="3"/>
+</svg>
