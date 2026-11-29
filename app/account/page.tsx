@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
+import { getAuthCallbackUrl } from '@/lib/supabase/auth-redirect'
 import { formatPrice } from '@/lib/store-products'
 
 type Profile = { id: string; user_id: string; email: string; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
@@ -117,7 +118,7 @@ export default function AccountPage() {
       if (mode === 'signup') {
         const requestedNext = new URLSearchParams(window.location.search).get('next')
         const safeNext = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/account?verified=1'
-        const emailRedirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
+        const emailRedirectTo = getAuthCallbackUrl(safeNext)
         const { data, error: authError } = await supabase.auth.signUp({
           email: activeEmail,
           password,
@@ -158,6 +159,9 @@ export default function AccountPage() {
             setAwaitingVerification(true)
             return
           }
+          if (authError.message.toLowerCase().includes('invalid login credentials')) {
+            throw new Error('Invalid email or password.')
+          }
           throw authError
         }
         setAwaitingVerification(false)
@@ -181,7 +185,7 @@ export default function AccountPage() {
       const { error: resendError } = await getSupabaseBrowserClient().auth.resend({
         type: 'signup',
         email: pendingEmail,
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}` },
+        options: { emailRedirectTo: getAuthCallbackUrl(safeNext) },
       })
       if (resendError) throw resendError
       setResendWait(60)
@@ -266,11 +270,11 @@ export default function AccountPage() {
       <form className="account-form" onSubmit={authenticate}>
         {mode === 'signup' && <label className="form-field">Full name<input required autoComplete="name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></label>}
         <label className="form-field">Email address<input type="email" required autoComplete={mode === 'signup' ? 'section-signup email' : 'section-signin email'} value={mode === 'signup' ? signUpEmail : signInEmail} onChange={(e) => mode === 'signup' ? setSignUpEmail(e.target.value) : setSignInEmail(e.target.value)} /></label>
-        <label className="form-field">Password<input type="password" required minLength={6} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label className="form-field">Password<input type="password" required minLength={mode === 'signup' ? 8 : 1} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         <button className="button-dark full-width" disabled={saving}>{saving ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
         {mode === 'signin' && <Link className="account-forgot-link" href="/account/forgot-password">Forgot your password?</Link>}
       </form>
-      <p className="detail-note">Passwords are securely managed by Supabase Authentication. Email verification is required for new accounts.</p>
+      <p className="detail-note">Passwords are securely managed by Supabase Authentication. {mode === 'signup' ? 'Use at least 8 characters. Email verification is required for new accounts.' : 'Email verification is required for new accounts.'}</p>
     </section> : <div className="account-layout">
       <section className="account-profile">
         <div className="account-profile-heading">

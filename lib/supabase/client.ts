@@ -16,7 +16,7 @@ export function getSupabaseBrowserClient() {
 
   if (!url || !key) {
     throw new Error(
-      'Supabase is not configured. Connect the Supabase integration in Vercel and make sure its NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL and NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_ANON_KEY variables are available to this deployment.'
+      'Supabase authentication is unavailable in this environment because its public project URL and anon/publishable key are missing. Make sure the Supabase integration variables are available to this deployment.'
     )
   }
 
