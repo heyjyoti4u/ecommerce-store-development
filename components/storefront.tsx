@@ -77,7 +77,7 @@ export default function Storefront() {
 
 
       <section id="top" className="hero" aria-label="New season collection">
-        <Image className="hero-img" src="/atelier-hero.png" alt="Model in relaxed linen with a timeless everyday tote" fill priority sizes="100vw" />
+        <Image className="hero-img" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2400&q=88" alt="A vibrant street-style fashion portrait in natural light" fill priority sizes="100vw" />
         <div className="hero-shade" />
         <div className="hero-copy">
           <span className="eyebrow">The everyday, a little more you</span>
