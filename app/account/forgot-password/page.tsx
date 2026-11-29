@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import StoreHeader from '@/components/store-header'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
+import { getAuthCallbackUrl } from '@/lib/supabase/auth-redirect'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -15,7 +16,7 @@ export default function ForgotPasswordPage() {
     event.preventDefault()
     setBusy(true); setError('')
     try {
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent('/account/reset-password')}`
+      const redirectTo = getAuthCallbackUrl('/account/reset-password')
       const { error: resetError } = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo })
       if (resetError) throw resetError
       setSent(true)

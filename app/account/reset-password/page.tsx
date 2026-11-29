@@ -14,11 +14,21 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getSupabaseBrowserClient().auth.getSession().then(({ data, error: sessionError }) => {
-      if (sessionError) setError(sessionError.message)
-      else if (!data.session) setError('This password reset link is invalid or has expired. Request a new one.')
-      setReady(true)
-    }).catch((cause) => { setError(cause instanceof Error ? cause.message : 'Could not verify reset link.'); setReady(true) })
+    let active = true
+    async function verifyResetSession() {
+      try {
+        const { data, error: sessionError } = await getSupabaseBrowserClient().auth.getSession()
+        if (!active) return
+        if (sessionError) setError(sessionError.message)
+        else if (!data.session) setError('This password reset link is invalid or has expired. Request a new one.')
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Could not verify reset link.')
+      } finally {
+        if (active) setReady(true)
+      }
+    }
+    void verifyResetSession()
+    return () => { active = false }
   }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -27,8 +37,11 @@ export default function ResetPasswordPage() {
     if (password !== confirmPassword) { setError('The passwords do not match.'); return }
     setBusy(true)
     try {
-      const { error: updateError } = await getSupabaseBrowserClient().auth.updateUser({ password })
+      const supabase = getSupabaseBrowserClient()
+      const { error: updateError } = await supabase.auth.updateUser({ password })
       if (updateError) throw updateError
+      const { error: signOutError } = await supabase.auth.signOut()
+      if (signOutError) throw new Error('Your password was updated, but this session could not be closed. Sign out, then sign in with your new password.')
       setSaved(true)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update your password.')
