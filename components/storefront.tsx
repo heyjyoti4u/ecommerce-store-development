@@ -2,13 +2,19 @@
 
 import Image from 'next/image'
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Heart, Menu, Minus, Plus, Search, ShoppingBag, Sparkles, Truck, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Heart, Menu, Minus, Play, Plus, Search, ShoppingBag, Sparkles, Truck, X } from 'lucide-react'
 import { formatPrice, getProductImages, products, type Product } from '@/lib/store-products'
 import { cartKey, useCart } from '@/components/storefront/cart-store'
 import { isVariantAvailable } from '@/components/storefront/stock'
 import StoreHeader from '@/components/store-header'
+import InstallAppButton from '@/components/storefront/install-app-button'
 import { useRouter } from 'next/navigation'
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
+const reelPreviews = [
+  { image: '/product-linen-dress.png', alt: 'Ivory linen dress styled for an everyday outing', title: 'The easy outfit, on repeat' },
+  { image: '/product-carryall.png', alt: 'Soft tan everyday carryall bag', title: 'One bag, all day' },
+  { image: '/product-poplin-shirt.png', alt: 'Relaxed white cotton shirt with a soft drape', title: 'A softer kind of staple' },
+]
 
 export default function Storefront() {
   const [category, setCategory] = useState('Everything')
@@ -137,8 +143,26 @@ export default function Storefront() {
       </section>
 
       <section className="editorial"><span className="eyebrow">Not just a once-in-a-while thing</span><h2>Everyday good, from the first wear.</h2><p>For the slow mornings, the nearly-late ones, and all the little things in between. That’s what we’re here for.</p><button type="button" className="button-light" onClick={() => jumpToShop()}>See what feels like you <ArrowRight size={14} /></button></section>
+      <section className="reels-section" aria-labelledby="reels-title">
+        <div className="reels-heading">
+          <div><span className="section-kicker">A little ORO in motion</span><h2 id="reels-title">The everyday, on repeat.</h2></div>
+          <p>Product stories, outfit ideas, and small details worth a second look. Our first reels are coming soon.</p>
+        </div>
+        <div className="reels-grid">
+          {reelPreviews.map((reel) => (
+            <article className="reel-card" key={reel.title}>
+              <div className="reel-frame">
+                <img src={reel.image} alt={reel.alt} loading="lazy" />
+                <span className="reel-play" aria-hidden="true"><Play size={15} fill="currentColor" /></span>
+                <span className="reel-coming-soon">Video coming soon</span>
+              </div>
+              <div className="reel-caption"><span>ORO · REEL PREVIEW</span><h3>{reel.title}</h3></div>
+            </article>
+          ))}
+        </div>
+      </section>
       <section className="newsletter"><h2>Letters, not noise.</h2><p>A first look at new things, little notes from us, and 10% off your first order.</p><form className="newsletter-form" onSubmit={(event) => { event.preventDefault(); showNotice('You’re on the list. Keep an eye on your inbox.'); (event.currentTarget.elements.namedItem('newsletter-email') as HTMLInputElement).value = '' }}><input name="newsletter-email" type="email" required aria-label="Email address" placeholder="Your email address" /><button type="submit">Count me in <ArrowRight size={13} /></button></form></section>
-      <footer className="footer"><div className="footer-top"><div><a className="footer-brand serif" href="#top">ORO</a><p className="footer-note">Thoughtful clothes and little extras for wherever the day takes you. From India, with a little love.</p></div><div className="footer-col"><h3>Find your way</h3><a href="#shop">Shop all</a><a href="#shop" onClick={() => setCategory('Clothing')}>Clothing</a><a href="#shop" onClick={() => setCategory('Bags')}>Bags & carry</a><a href="#shop" onClick={() => setCategory('Accessories')}>The little extras</a></div><div className="footer-col"><h3>Here to help</h3><a href="mailto:hello@oro.store">Get in touch</a><a href="#footer">Shipping & returns</a><a href="#footer">Size guide</a></div><div className="footer-col"><h3>The fine print</h3><a href="#footer">Privacy policy</a><a href="#footer">Terms of service</a><a href="#footer">Instagram ↗</a></div></div><div id="footer" className="footer-bottom"><span>© 2026 ORO STUDIO. MADE TO BE WORN.</span><span>India · INR ₹</span></div></footer>
+      <footer className="footer"><div className="footer-top"><div><a className="footer-brand serif" href="#top">ORO</a><p className="footer-note">Thoughtful clothes and little extras for wherever the day takes you. From India, with a little love.</p><InstallAppButton /></div><div className="footer-col"><h3>Find your way</h3><a href="#shop">Shop all</a><a href="#shop" onClick={() => setCategory('Clothing')}>Clothing</a><a href="#shop" onClick={() => setCategory('Bags')}>Bags & carry</a><a href="#shop" onClick={() => setCategory('Accessories')}>The little extras</a></div><div className="footer-col"><h3>Here to help</h3><a href="mailto:hello@oro.store">Get in touch</a><a href="#footer">Shipping & returns</a><a href="#footer">Size guide</a></div><div className="footer-col"><h3>The fine print</h3><a href="#footer">Privacy policy</a><a href="#footer">Terms of service</a><a href="#footer">Instagram ↗</a></div></div><div id="footer" className="footer-bottom"><span>© 2026 ORO STUDIO. MADE TO BE WORN.</span><span>India · INR ₹</span></div></footer>
 
       {selected && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="product-dialog-title"><button className="dialog-close" type="button" aria-label="Close product details" onClick={() => setSelected(null)}><X size={17} /></button><div className="dialog-photo"><img src={getProductImages(selected, selectedColor)[0] ?? selected.image} alt={`${selected.name} in ${selectedColor}`} /></div><div className="dialog-details"><span className="section-kicker">{selected.category} · Made to wear on repeat</span><h2 id="product-dialog-title">{selected.name}</h2><div className="dialog-price">{formatPrice(selected.price)}{selected.oldPrice && <s>{formatPrice(selected.oldPrice)}</s>}</div><p className="dialog-description">{selected.description}</p><span className="option-label">Colour · {selectedColor}</span><div className="option-row">{selected.colors.map((color, index) => <button key={color} type="button" aria-label={`Choose ${color}`} aria-pressed={selectedColor === color} className={`color-dot option-color ${selectedColor === color ? 'selected' : ''}`} style={{ width: 22, height: 22, background: color.toLowerCase() === 'black' || color.toLowerCase() === 'ink' ? '#252722' : color.toLowerCase() === 'gold' ? '#c6a45e' : ['#d8c9ad','#9ca28e','#faf9f4'][index % 3] }} onClick={() => setSelectedColor(color)} />)}</div><span className="option-label" style={{ marginTop: 20 }}>Size · <span style={{ textTransform: 'none', letterSpacing: 0 }}>{selectedSize}</span></span><div className="option-row">{selected.sizes.map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} className={`option-button ${selectedSize === size ? 'selected' : ''}`} onClick={() => setSelectedSize(size)}>{size}</button>)}</div>{!isVariantAvailable(selected, selectedSize, selectedColor) && <p className="detail-note" role="status">This variant is currently out of stock.</p>}<button type="button" className="button-dark full-width" disabled={!isVariantAvailable(selected, selectedSize, selectedColor)} onClick={() => addToCart(selected, selectedSize, selectedColor)}>Add to bag · {formatPrice(selected.price)} <ShoppingBag size={14} /></button><a className="text-link dialog-detail-link" href={`/products/${selected.id}`}>View full details <ArrowRight size={13} /></a><p style={{ fontSize: 9, color: '#82847b', lineHeight: 1.7, marginTop: 14 }}>Complimentary shipping over ₹3,000. Easy 7-day returns.</p></div></section></div>}
 
