@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-import { getRazorpayCredentials, razorpayRequest, getSupabaseAnonKey, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
+import { getRazorpayCredentials, razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
 
 export const runtime = 'nodejs'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -17,10 +17,7 @@ export async function POST(request: Request) {
   }
   if (Number(request.headers.get('content-length') ?? 0) > 64 * 1024) return NextResponse.json({ error: 'Checkout request is too large.' }, { status: 413 })
 
-  const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = getSupabaseAnonKey()
   const authorization = request.headers.get('authorization')
-  if (!url || !anonKey) return NextResponse.json({ error: 'Supabase is not configured for checkout.' }, { status: 503 })
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in and confirm your email before placing an order.' }, { status: 401 })
 
   let body: Record<string, unknown>
@@ -73,20 +70,53 @@ export async function POST(request: Request) {
     normalized.set(key, { product_id, size, color, quantity: next })
   }
 
-  const account = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authorization } } })
-  const { data: authData, error: authError } = await account.auth.getUser(authorization.slice(7))
-  if (authError || !authData.user) return NextResponse.json({ error: 'Please sign in again before placing the order.' }, { status: 401 })
-  if (!authData.user.email_confirmed_at || email !== authData.user.email?.toLowerCase()) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
+  let decoded: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
+  try { decoded = await verifyFirebaseIdToken(authorization.slice(7)) }
+  catch { return NextResponse.json({ error: 'Please sign in again before placing the order.' }, { status: 401 }) }
+  if (!decoded.email_verified || email !== decoded.email?.toLowerCase()) return NextResponse.json({ error: 'Use your verified Firebase account email before placing an order.' }, { status: 403 })
 
-  const { error: profileError } = await account.from('customer_profiles').update({
+  const service = getSupabaseServiceClient()
+  let { data: profile, error: profileLookupError } = await service.from('customer_profiles')
+    .select('id,user_id,firebase_uid,email').eq('firebase_uid', decoded.uid).maybeSingle()
+  if (profileLookupError) return NextResponse.json({ error: 'Could not load your customer profile.' }, { status: 503 })
+  if (!profile) {
+    const { data: emailProfile, error: emailLookupError } = await service.from('customer_profiles')
+      .select('id,user_id,firebase_uid,email').eq('email', email).maybeSingle()
+    if (emailLookupError) return NextResponse.json({ error: 'Could not verify your existing customer profile.' }, { status: 503 })
+    if (emailProfile?.firebase_uid && emailProfile.firebase_uid !== decoded.uid) {
+      return NextResponse.json({ error: 'This customer profile is already linked to another account. Contact support.' }, { status: 409 })
+    }
+    if (emailProfile) {
+      const { data: linked, error } = await service.from('customer_profiles').update({
+        firebase_uid: decoded.uid, user_id: emailProfile.user_id ?? crypto.randomUUID(),
+      }).eq('id', emailProfile.id).is('firebase_uid', null).select('id,user_id,firebase_uid,email').maybeSingle()
+      if (error || !linked) return NextResponse.json({ error: 'Could not safely link your existing customer profile. Contact support.' }, { status: 409 })
+      profile = linked
+    } else {
+      const { data: created, error } = await service.from('customer_profiles').insert({
+        firebase_uid: decoded.uid, user_id: crypto.randomUUID(), email,
+        full_name: String(customer.name).trim(), phone, address: String(customer.address).trim(),
+        city: String(customer.city).trim(), state: String(customer.state).trim(), postal_code: String(customer.postal).trim(),
+      }).select('id,user_id,firebase_uid,email').single()
+      if (error || !created) return NextResponse.json({ error: 'Could not create your customer profile.' }, { status: 503 })
+      profile = created
+    }
+  }
+  if (!profile.user_id) {
+    const { data: updated, error } = await service.from('customer_profiles').update({ user_id: crypto.randomUUID() })
+      .eq('id', profile.id).select('id,user_id,firebase_uid,email').single()
+    if (error || !updated) return NextResponse.json({ error: 'Could not prepare your customer profile.' }, { status: 503 })
+    profile = updated
+  }
+  const { error: profileError } = await service.from('customer_profiles').update({
     full_name: String(customer.name).trim(), phone, address: String(customer.address).trim(),
     city: String(customer.city).trim(), state: String(customer.state).trim(),
     postal_code: String(customer.postal).trim(), updated_at: new Date().toISOString(),
-  }).eq('user_id', authData.user.id)
+  }).eq('firebase_uid', decoded.uid)
   if (profileError) return NextResponse.json({ error: 'Please complete your saved profile details before placing the order.' }, { status: 400 })
+  const authData = { user: { id: profile.user_id, email: decoded.email, email_confirmed_at: true } }
 
   try {
-    const service = getSupabaseServiceClient()
     const { data: order, error: orderError } = await service.rpc('create_account_order', {
       p_user_id: authData.user.id, p_items: [...normalized.values()],
       p_payment_method: paymentMethod, p_idempotency_key: idempotencyKey,
