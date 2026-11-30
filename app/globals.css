@@ -1046,6 +1046,10 @@ a { color: inherit; text-decoration: none; }
 /* Customer account */
 .account-page { max-width:1180px; }
 .account-auth { max-width:440px; margin:42px auto 90px; padding:30px; border:1px solid var(--border); background:#fbfaf7; }
+.account-auth .auth-switch-note { margin:14px 0 0; color:#4e504b; font-size:14px; line-height:1.5; }
+.account-auth .auth-switch-link { color:#1f5fbf; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.account-auth .auth-switch-link:hover { color:#174889; }
+.account-auth .auth-switch-link:focus-visible { outline:2px solid #1f5fbf; outline-offset:3px; border-radius:2px; }
 .account-auth-tabs { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--border); margin-bottom:24px; }
 .account-auth-tabs button { padding:12px; color:#77766f; font-size:12px; border-bottom:2px solid transparent; }
 .account-auth-tabs button.active { color:#252923; border-color:#252923; }
