@@ -310,20 +310,17 @@ export default function AccountPage() {
     setFirebaseUser(null)
   }
 
-  // Firebase is the primary customer authentication provider. Give it priority
-  // over any stale Supabase Auth session left in this browser from the old flow.
-  // Otherwise an old Supabase session can hide the Firebase account dashboard.
-  if (!firebaseAuthReady && !user) {
+  // Firebase is the only customer authentication provider on the storefront.
+  // Do not let a legacy Supabase browser session select the old combined auth UI.
+  if (!firebaseAuthReady) {
     return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
   }
 
-  if (firebaseAuthReady && firebaseUser) {
+  if (firebaseUser) {
     return <FirebaseAccountDashboard firebaseUser={firebaseUser} onSignOut={signOutFirebase} />
   }
 
-  if (!busy && !user) {
-    return <SignupPage />
-  }
+  return <SignupPage />
 
   return <><StoreHeader /><main className="store-page account-page">
     <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>

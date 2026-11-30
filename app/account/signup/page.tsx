@@ -18,7 +18,19 @@ export default function SignupPage(){
  }
  async function verifyOtp(){if(!confirmation)return;setBusy(true);setError('');try{await confirmation.confirm(otp);setVerified(true);setMessage('Mobile number verified. Your account is ready.')}catch(e){setError(e instanceof Error?e.message:'Invalid OTP.')}finally{setBusy(false)}}
  async function finishPhone(){setBusy(true);setError('');try{const auth=await getFirebaseAuth(),user=auth.currentUser;if(!user)throw new Error('Verify your mobile number first.');if(name.trim())await user.updateProfile({displayName:name.trim()});location.assign('/account')}catch(e){setError(e instanceof Error?e.message:'Could not save your details.')}finally{setBusy(false)}}
- async function emailSignup(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError('');try{const auth=await getFirebaseAuth(),credential=await auth.createUserWithEmailAndPassword(email.trim().toLowerCase(),password);if(name.trim())await credential.user.updateProfile({displayName:name.trim()});location.assign('/account')}catch(e){setError(e instanceof Error?e.message:'Could not create account.')}finally{setBusy(false)}}
+ async function emailSignup(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();setBusy(true);setError('');setMessage('')
+  try{
+   const auth=await getFirebaseAuth()
+   const credential=await auth.createUserWithEmailAndPassword(email.trim().toLowerCase(),password)
+   if(name.trim())await credential.user.updateProfile({displayName:name.trim()})
+   await credential.user.sendEmailVerification()
+   await auth.signOut()
+   setPassword('')
+   setMessage('Verification email sent. Open the link in your inbox to verify your email, then sign in.')
+  }catch(e){setError(e instanceof Error?e.message:'Could not create account.')}
+  finally{setBusy(false)}
+ }
  return <><StoreHeader/><main className="store-page account-page"><div className="account-auth"><span className="section-kicker">Your ORO account</span><h1>Create account</h1>
  <div className="account-auth-tabs"><button type="button" className={method==='mobile'?'active':''} onClick={()=>{setMethod('mobile');setError('');setMessage('')}}>Mobile</button><button type="button" className={method==='email'?'active':''} onClick={()=>{setMethod('email');setError('');setMessage('')}}>Email</button></div>
  {error&&<p className="account-alert account-error" role="alert">{error}</p>}{message&&<p className="account-alert" role="status">{message}</p>}
