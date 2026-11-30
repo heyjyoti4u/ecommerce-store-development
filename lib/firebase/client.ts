@@ -1,8 +1,43 @@
 'use client'
-import { getApp, getApps, initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-const config={apiKey:process.env.NEXT_PUBLIC_FIREBASE_API_KEY,authDomain:process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,projectId:process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,appId:process.env.NEXT_PUBLIC_FIREBASE_APP_ID}
-export function getFirebaseAuth(){if(!config.apiKey||!config.authDomain||!config.projectId||!config.appId)throw new Error('Firebase web configuration is missing. Add the NEXT_PUBLIC_FIREBASE_* variables.');return getAuth(getApps().length?getApp():initializeApp(config))}
-let dataClient:SupabaseClient|null=null
-export function getFirebaseSupabaseClient(){const url=process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_ANON_KEY||process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;if(!url||!key)throw new Error('Supabase database configuration is missing.');dataClient??=createClient(url,key,{accessToken:async()=>{const user=getFirebaseAuth().currentUser;return user?user.getIdToken():null},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});return dataClient}
+
+declare global {
+  interface Window {
+    firebase?: any
+  }
+}
+
+let loading: Promise<any> | null = null
+
+function loadScript(src: string) {
+  return new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`)
+    if (existing?.dataset.loaded === 'true') return resolve()
+    const script = existing ?? document.createElement('script')
+    script.src = src
+    script.async = true
+    script.onload = () => { script.dataset.loaded = 'true'; resolve() }
+    script.onerror = () => reject(new Error('Firebase SDK could not be loaded. Check your network and try again.'))
+    if (!existing) document.head.appendChild(script)
+  })
+}
+
+export async function getFirebaseAuth(): Promise<any> {
+  if (typeof window === 'undefined') throw new Error('Firebase Authentication is available in the browser only.')
+  const config = {
+    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  }
+  if (!config.apiKey || !config.authDomain || !config.projectId || !config.appId) {
+    throw new Error('Firebase web configuration is incomplete. Check the NEXT_PUBLIC_FIREBASE_* environment variables.')
+  }
+  loading ??= (async () => {
+    await loadScript('https://www.gstatic.com/firebasejs/12.6.0/firebase-app-compat.js')
+    await loadScript('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth-compat.js')
+    const firebase = window.firebase
+    if (!firebase.apps.length) firebase.initializeApp(config)
+    return firebase.auth()
+  })()
+  return loading
+}
