@@ -5,10 +5,11 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
-import { getAuthCallbackUrl } from '@/lib/supabase/auth-redirect'
+import { getFirebaseAuth } from '@/lib/firebase/client'
+import { createUserWithEmailAndPassword, onAuthStateChanged, sendEmailVerification, signInWithEmailAndPassword, signOut as signOutFirebase, updateProfile } from 'firebase/auth'
 import { formatPrice } from '@/lib/store-products'
 
-type Profile = { id: string; user_id: string; email: string; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
+type Profile = { id: string; user_id: string | null; firebase_uid: string; email: string; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
 type OrderEvent = { id: number; old_status: string | null; new_status: string; note: string | null; created_at: string }
 type Order = { id: string; order_number: string; total: number; status: string; payment_status: string; payment_method: string; tracking_number: string | null; courier_partner: string | null; cod_confirmed_at: string | null; created_at: string; order_items: { product_name: string; unit_price: number; size: string; color: string; quantity: number; line_total: number }[]; status_history: OrderEvent[] }
 
@@ -55,22 +56,22 @@ export default function AccountPage() {
   const [error, setError] = useState('')
 
   async function loadAccount() {
-    const supabase = getSupabaseBrowserClient()
-    const { data: { user: current } } = await supabase.auth.getUser()
+    const current = getFirebaseAuth().currentUser
     if (!current) { setUser(null); setProfile(null); setOrders([]); setBusy(false); return }
-    setUser({ id: current.id, email: current.email ?? '' })
-    const metadataName = typeof current.user_metadata?.full_name === 'string' ? current.user_metadata.full_name : ''
+    if (!current.emailVerified) { setUser(null); setProfile(null); setOrders([]); setBusy(false); return }
+    setUser({ id: current.uid, email: current.email ?? '' })
+    const supabase = getSupabaseBrowserClient()
+    const metadataName = current.displayName ?? ''
     const { error: profileCreateError } = await supabase.from('customer_profiles').upsert({
-      user_id: current.id,
+      firebase_uid: current.uid,
+      user_id: null,
       email: (current.email ?? '').toLowerCase(),
       full_name: metadataName || (current.email ?? '').split('@')[0],
-      phone: '',
-      address: '',
-      city: '',
-      state: '',
-      postal_code: '',
-    }, { onConflict: 'user_id', ignoreDuplicates: true })
-    const { data: profileRow, error: profileError } = await supabase.from('customer_profiles').select('id,user_id,email,full_name,phone,address,city,state,postal_code,avatar_url').eq('user_id', current.id).maybeSingle()
+      phone: '', address: '', city: '', state: '', postal_code: '',
+    }, { onConflict: 'firebase_uid', ignoreDuplicates: true })
+    const { data: profileRow, error: profileError } = await supabase.from('customer_profiles')
+      .select('id,user_id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url')
+      .eq('firebase_uid', current.uid).maybeSingle()
     const { data: orderRows, error: orderError } = profileRow
       ? await supabase.from('orders').select('id,order_number,total,status,payment_status,payment_method,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)').eq('customer_id', profileRow.id).order('created_at', { ascending: false })
       : { data: [], error: null }
@@ -99,27 +100,12 @@ export default function AccountPage() {
   }, [resendWait])
 
   useEffect(() => {
-    let alive = true
-    let unsubscribe = () => {}
-    try {
-      const supabase = getSupabaseBrowserClient()
-      supabase.auth.getSession().then(({ data }) => {
-        if (alive) {
-          if (data.session) void loadAccount()
-          else setBusy(false)
-        }
-      }).catch((cause) => { if (alive) { setError(cause instanceof Error ? cause.message : 'Could not load account.'); setBusy(false) } })
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (!alive) return
-        if (session) { setBusy(true); window.setTimeout(() => { if (alive) void loadAccount() }, 0) }
-        else { setUser(null); setProfile(null); setOrders([]); setBusy(false) }
-      })
-      unsubscribe = () => listener.subscription.unsubscribe()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Supabase is not configured for customer accounts.')
-      setBusy(false)
-    }
-    return () => { alive = false; unsubscribe() }
+    const auth = getFirebaseAuth()
+    const unsubscribe = onAuthStateChanged(auth, (current) => {
+      if (current?.emailVerified) { setBusy(true); void loadAccount() }
+      else { setUser(null); setProfile(null); setOrders([]); setBusy(false) }
+    }, (cause) => { setError(cause.message); setBusy(false) })
+    return unsubscribe
   }, [])
 
   // Realtime updates are preferred; polling is a fallback when Realtime is not enabled.
@@ -138,85 +124,45 @@ export default function AccountPage() {
     event.preventDefault(); setError(''); setMessage(''); setSaving(true)
     const activeEmail = (mode === 'signup' ? signUpEmail : signInEmail).trim().toLowerCase()
     try {
-      const supabase = getSupabaseBrowserClient()
+      const auth = getFirebaseAuth()
       if (mode === 'signup') {
-        const requestedNext = new URLSearchParams(window.location.search).get('next')
-        const safeNext = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/account?verified=1'
-        const emailRedirectTo = getAuthCallbackUrl(safeNext)
-        const { data, error: authError } = await supabase.auth.signUp({
-          email: activeEmail,
-          password,
-          options: { data: { full_name: form.full_name.trim() }, emailRedirectTo },
-        })
-        if (authError) throw authError
-        if (data.session) {
-          setAwaitingVerification(false)
-          const requestedNext = new URLSearchParams(window.location.search).get('next')
-          if (requestedNext?.startsWith('/') && !requestedNext.startsWith('//')) {
-            window.location.assign(requestedNext)
-            return
-          }
-          setMessage('Your account is ready.')
-          await loadAccount()
-        } else {
-          setPendingEmail(activeEmail)
-          setAwaitingVerification(true)
-          if (data.user && data.user.identities?.length === 0) {
-            const { error: resendError } = await supabase.auth.resend({
-              type: 'signup',
-              email: activeEmail,
-              options: { emailRedirectTo },
-            })
-            if (resendError) throw resendError
-            setResendWait(60)
-            setMessage('This email already has an unverified account. We have sent a fresh verification link. Check your inbox and spam folder.')
-          } else {
-            setResendWait(60)
-            setMessage('Check your inbox and spam folder for the verification link. You can request another link after the short resend cooldown.')
-          }
-        }
+        const credential = await createUserWithEmailAndPassword(auth, activeEmail, password)
+        if (form.full_name.trim()) await updateProfile(credential.user, { displayName: form.full_name.trim() })
+        await sendEmailVerification(credential.user, { url: window.location.origin + '/account?verified=1' })
+        setPendingEmail(activeEmail); setAwaitingVerification(true); setResendWait(60)
+        setMessage('Verification email sent. Verify your email, then return here to sign in.')
+        await signOut(auth)
       } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({ email: activeEmail, password })
-        if (authError) {
-          if (authError.message.toLowerCase().includes('email not confirmed')) {
-            setPendingEmail(activeEmail)
-            setAwaitingVerification(true)
-            return
-          }
-          if (authError.message.toLowerCase().includes('invalid login credentials')) {
-            throw new Error('Invalid email or password.')
-          }
-          throw authError
+        const credential = await signInWithEmailAndPassword(auth, activeEmail, password)
+        if (!credential.user.emailVerified) {
+          setPendingEmail(activeEmail); setAwaitingVerification(true)
+          setMessage('Please verify your email before signing in.')
+          await signOut(auth)
+          return
         }
         setAwaitingVerification(false)
         const requestedNext = new URLSearchParams(window.location.search).get('next')
-        if (requestedNext?.startsWith('/') && !requestedNext.startsWith('//')) {
-          window.location.assign(requestedNext)
-          return
-        }
+        if (requestedNext?.startsWith('/') && !requestedNext.startsWith('//')) { window.location.assign(requestedNext); return }
         await loadAccount()
       }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Authentication failed.') }
-    finally { setSaving(false) }
+    } catch (cause) {
+      const code = cause && typeof cause === 'object' && 'code' in cause ? String((cause as {code:string}).code) : ''
+      setError(code === 'auth/invalid-credential' ? 'Invalid email or password.' : cause instanceof Error ? cause.message : 'Authentication failed.')
+    } finally { setSaving(false) }
   }
 
   async function resendVerification() {
     if (!pendingEmail || resendWait > 0 || saving) return
     setSaving(true); setError(''); setMessage('')
     try {
-      const requestedNext = new URLSearchParams(window.location.search).get('next')
-      const safeNext = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/account?verified=1'
-      const { error: resendError } = await getSupabaseBrowserClient().auth.resend({
-        type: 'signup',
-        email: pendingEmail,
-        options: { emailRedirectTo: getAuthCallbackUrl(safeNext) },
-      })
-      if (resendError) throw resendError
+      const user = getFirebaseAuth().currentUser
+      if (!user || user.email?.toLowerCase() !== pendingEmail.toLowerCase()) throw new Error('Sign in again to request a verification email.')
+      await sendEmailVerification(user, { url: window.location.origin + '/account?verified=1' })
+      await signOut(getFirebaseAuth())
       setResendWait(60)
-      setMessage('A new verification email has been sent. Please check your inbox and spam folder. You can resend again after 60 seconds.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not resend verification email.')
-    } finally { setSaving(false) }
+      setMessage('A new verification email has been sent. Check your inbox and spam folder.')
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not resend verification email.') }
+    finally { setSaving(false) }
   }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
@@ -224,7 +170,7 @@ export default function AccountPage() {
     setSaving(true); setError(''); setMessage('')
     try {
       const supabase = getSupabaseBrowserClient()
-      const { data, error: saveError } = await supabase.from('customer_profiles').upsert({ user_id: user.id, email: user.email.toLowerCase(), ...form, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).select('*').single()
+      const { data, error: saveError } = await supabase.from('customer_profiles').update({ email: user.email.toLowerCase(), ...form, updated_at: new Date().toISOString() }).eq('firebase_uid', user.id).select('*').single()
       if (saveError) throw saveError
       setProfile(data as Profile); setIsEditingProfile(false); setMessage('Profile saved successfully.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save profile.') }
@@ -243,7 +189,7 @@ export default function AccountPage() {
       const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type })
       if (uploadError) throw uploadError
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-      const { data: saved, error: saveError } = await supabase.from('customer_profiles').update({ avatar_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('user_id', user.id).select('*').single()
+      const { data: saved, error: saveError } = await supabase.from('customer_profiles').update({ avatar_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('firebase_uid', user.id).select('*').single()
       if (saveError) throw saveError
       setProfile(saved as Profile); setMessage('Profile photo updated.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Photo upload failed.') }
@@ -254,11 +200,11 @@ export default function AccountPage() {
     if (!user || cancellingOrder || (!refreshRefund && !window.confirm('Cancel this order? If it has been paid, Razorpay will process the refund to your original payment method.'))) return
     setCancellingOrder(orderId); setError(''); setMessage('')
     try {
-      const { data: { session } } = await getSupabaseBrowserClient().auth.getSession()
-      if (!session?.access_token) throw new Error('Sign in again to cancel this order.')
+      const token = await getFirebaseAuth().currentUser?.getIdToken()
+      if (!token) throw new Error('Sign in again to cancel this order.')
       const response = await fetch('/api/orders/cancel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ orderId, reason: 'Customer requested cancellation' }),
       })
       const result = await response.json()
@@ -273,7 +219,7 @@ export default function AccountPage() {
   }
 
   async function signOut() {
-    await getSupabaseBrowserClient().auth.signOut()
+    await signOutFirebase(getFirebaseAuth())
     setMessage('You have signed out.')
   }
 
@@ -298,7 +244,7 @@ export default function AccountPage() {
         <button className="button-dark full-width" disabled={saving}>{saving ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
         {mode === 'signin' && <Link className="account-forgot-link" href="/account/forgot-password">Forgot your password?</Link>}
       </form>
-      <p className="detail-note">Passwords are securely managed by Supabase Authentication. {mode === 'signup' ? 'Use at least 8 characters. Email verification is required for new accounts.' : 'Email verification is required for new accounts.'}</p>
+      <p className="detail-note">Passwords are securely managed by Firebase Authentication. {mode === 'signup' ? 'Use at least 8 characters. Email verification is required for new accounts.' : 'Email verification is required for new accounts.'}</p>
     </section> : <div className="account-layout">
       <section className="account-profile">
         <div className="account-profile-heading">
