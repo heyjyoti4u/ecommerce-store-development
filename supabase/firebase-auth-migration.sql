@@ -111,6 +111,43 @@ on storage.objects for update to authenticated
 using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.jwt()->>'sub'))
 with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.jwt()->>'sub'));
 
+-- Admin order changes are performed by authenticated server APIs with service_role.
+-- Remove the legacy policy because auth.uid() casts JWT sub to UUID and Firebase UIDs are strings.
+drop policy if exists "Admins can update order status" on public.orders;
+
+-- The order-history trigger stores changed_by only when the JWT subject is a UUID.
+-- Firebase UIDs are not UUIDs, so keep changed_by NULL for Firebase-authenticated requests.
+create or replace function public.record_order_status_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_actor uuid;
+  v_subject text := auth.jwt()->>'sub';
+begin
+  if v_subject ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+
+-- After a Firebase user signs in and verifies their email, the server should:
+-- 1) look up an existing profile by lower(email) and link firebase_uid only if currently null;
+-- 2) otherwise create a profile with user_id = gen_random_uuid() and firebase_uid = verified UID;
+-- 3) never overwrite a different non-null firebase_uid based only on an email match.
+ then
+    v_actor := v_subject::uuid;
+  end if;
+
+  if tg_op = 'INSERT' then
+    insert into public.order_status_history(order_id, old_status, new_status, note, changed_by)
+    values (new.id, null, new.status, 'Order placed', v_actor);
+  elsif new.status is distinct from old.status then
+    insert into public.order_status_history(order_id, old_status, new_status, note, changed_by)
+    values (new.id, old.status, new.status, null, v_actor);
+  end if;
+  return new;
+end;
+$;
+
 -- Service-role APIs continue to execute existing order/payment RPCs using the
 -- stable customer_profiles.user_id UUID. Firebase UID is mapped server-side.
 
