@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import SignupPage from './signup/page'
-import { getSupabaseBrowserClient } from '@/lib/supabase/client'
+import { getSupabaseBrowserClient, getFirebaseSupabaseClient } from '@/lib/supabase/client'
 import { getAuthCallbackUrl } from '@/lib/supabase/auth-redirect'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 import { formatPrice } from '@/lib/store-products'
@@ -39,7 +39,7 @@ const orderStatusLabels: Record<string, string> = {
 
 export default function AccountPage() {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
-  const [firebaseUser, setFirebaseUser] = useState<{ displayName: string | null; email: string | null; phoneNumber: string | null } | null>(null)
+  const [firebaseUser, setFirebaseUser] = useState<any>(null)
   const [firebaseAuthReady, setFirebaseAuthReady] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [form, setForm] = useState(blank)
@@ -107,12 +107,15 @@ export default function AccountPage() {
     let unsubscribe = () => {}
     getFirebaseAuth()
       .then((auth) => {
-        const stopListening = auth.onAuthStateChanged((current: { displayName?: string | null; email?: string | null; phoneNumber?: string | null } | null) => {
+        const stopListening = auth.onAuthStateChanged((current: any) => {
           if (!active) return
           setFirebaseUser(current ? {
             displayName: current.displayName ?? null,
             email: current.email ?? null,
             phoneNumber: current.phoneNumber ?? null,
+            uid: current.uid,
+            emailVerified: Boolean(current.emailVerified),
+            getIdToken: current.getIdToken.bind(current),
           } : null)
           setFirebaseAuthReady(true)
         })
@@ -309,30 +312,7 @@ export default function AccountPage() {
 
   if (!busy && !user) {
     if (!firebaseAuthReady) return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
-    if (firebaseUser) return <><StoreHeader /><main className="store-page account-page">
-      <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>
-      <div className="store-page-heading"><span className="section-kicker">Your ORO account</span><h1 className="section-title">A little more you.</h1><p className="section-intro">Your details, delivery address and every order in one place.</p></div>
-      <div className="account-dashboard">
-        <section className="account-profile">
-          <div className="account-profile-heading">
-            <div className="account-avatar"><UserRound size={30} /></div>
-            <div><span className="section-kicker">Account details</span><h2>{firebaseUser.displayName || 'Welcome to ORO'}</h2><p>{firebaseUser.email || firebaseUser.phoneNumber || 'Verified ORO account'}</p></div>
-          </div>
-          <div className="account-form account-details-form">
-            <div className="account-details-heading"><div className="account-details-copy"><h2>Personal & delivery details</h2><p>Your Firebase account is signed in successfully. Profile and delivery details will be connected to your saved customer record.</p></div></div>
-            <label className="form-field">Full name<input value={firebaseUser.displayName || ''} readOnly /></label>
-            <label className="form-field">Email address<input value={firebaseUser.email || 'Not added'} readOnly /></label>
-            <label className="form-field">Mobile number<input value={firebaseUser.phoneNumber || 'Not added'} readOnly /></label>
-            <p className="account-photo-hint">You can continue testing Firebase authentication. Saved addresses and profile editing will become available after the Firebase-to-Supabase customer profile connection is completed.</p>
-          </div>
-          <button className="account-signout" type="button" onClick={() => void signOutFirebase()}><LogOut size={15} /> Sign out</button>
-        </section>
-        <section className="account-orders">
-          <div className="account-orders-heading"><Package size={20} /><h2>Order history</h2></div>
-          <div className="account-no-orders"><p>Your orders will appear here once this Firebase account is linked to your ORO customer profile.</p><Link className="text-link" href="/products">Explore the collection ↗</Link></div>
-        </section>
-      </div>
-    </main></>
+    if (firebaseUser) return <FirebaseAccountDashboard firebaseUser={firebaseUser} onSignOut={signOutFirebase} />
     return <SignupPage />
   }
 
@@ -401,5 +381,143 @@ export default function AccountPage() {
         </article>)}</div>}
       </section>
     </div>}
+  </main></>
+}
+
+
+function FirebaseAccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSignOut: () => Promise<void> }) {
+  const [profile, setProfile] = useState<any>(null)
+  const [orders, setOrders] = useState<any[]>([])
+  const [form, setForm] = useState({ full_name: firebaseUser.displayName || '', phone: firebaseUser.phoneNumber || '', address: '', city: '', state: '', postal_code: '' })
+  const [editing, setEditing] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  async function load() {
+    setLoading(true); setError('')
+    try {
+      const supabase = getFirebaseSupabaseClient(firebaseUser)
+      let { data: row, error: profileError } = await supabase.from('customer_profiles')
+        .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url')
+        .eq('firebase_uid', firebaseUser.uid).maybeSingle()
+      if (profileError) throw profileError
+
+      // Link an existing customer record only when Firebase confirms ownership of that email.
+      if (!row && firebaseUser.email && firebaseUser.emailVerified) {
+        const { data: legacy, error: legacyError } = await supabase.from('customer_profiles')
+          .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url')
+          .ilike('email', firebaseUser.email).maybeSingle()
+        if (legacyError) throw legacyError
+        if (legacy && !legacy.firebase_uid) {
+          const { data: linked, error: linkError } = await supabase.from('customer_profiles')
+            .update({ firebase_uid: firebaseUser.uid, updated_at: new Date().toISOString() })
+            .eq('id', legacy.id).is('firebase_uid', null)
+            .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').maybeSingle()
+          if (linkError) throw linkError
+          row = linked
+        }
+      }
+
+      if (!row) {
+        const { data: created, error: createError } = await supabase.from('customer_profiles').insert({
+          firebase_uid: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          full_name: firebaseUser.displayName || '',
+          phone: firebaseUser.phoneNumber || '',
+          address: '', city: '', state: '', postal_code: '',
+        }).select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
+        if (createError) throw createError
+        row = created
+      }
+      setProfile(row)
+      setForm({ full_name: row.full_name || firebaseUser.displayName || '', phone: row.phone || firebaseUser.phoneNumber || '', address: row.address || '', city: row.city || '', state: row.state || '', postal_code: row.postal_code || '' })
+      const { data: orderRows, error: orderError } = await supabase.from('orders')
+        .select('id,order_number,total,status,payment_status,payment_method,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)')
+        .eq('customer_id', row.id).order('created_at', { ascending: false })
+      if (orderError) throw orderError
+      const ids = (orderRows || []).map((order: any) => order.id)
+      const { data: events, error: historyError } = ids.length
+        ? await supabase.from('order_status_history').select('id,order_id,old_status,new_status,note,created_at').in('order_id', ids).order('created_at', { ascending: true })
+        : { data: [], error: null }
+      if (historyError) throw historyError
+      const byOrder = new Map<string, any[]>()
+      for (const event of events || []) byOrder.set(event.order_id, [...(byOrder.get(event.order_id) || []), event])
+      setOrders((orderRows || []).map((order: any) => ({ ...order, status_history: byOrder.get(order.id) || [] })))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load your customer profile.')
+    } finally { setLoading(false) }
+  }
+
+  useEffect(() => { void load() }, [firebaseUser.uid])
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!profile) return
+    setSaving(true); setError(''); setMessage('')
+    try {
+      const supabase = getFirebaseSupabaseClient(firebaseUser)
+      const { data, error: saveError } = await supabase.from('customer_profiles')
+        .update({ ...form, email: firebaseUser.email || profile.email || '', updated_at: new Date().toISOString() })
+        .eq('id', profile.id).eq('firebase_uid', firebaseUser.uid)
+        .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
+      if (saveError) throw saveError
+      setProfile(data); setEditing(false); setMessage('Your details have been saved.')
+      if (form.full_name && form.full_name !== firebaseUser.displayName) {
+        const auth = await getFirebaseAuth()
+        await auth.currentUser?.updateProfile({ displayName: form.full_name })
+      }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save your details.') }
+    finally { setSaving(false) }
+  }
+
+  async function upload(file?: File) {
+    if (!file || !profile) return
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 3*1024*1024) { setError('Choose a JPG, PNG or WEBP image under 3 MB.'); return }
+    setSaving(true); setError('')
+    try {
+      const supabase = getFirebaseSupabaseClient(firebaseUser)
+      const path = `${firebaseUser.uid}/avatar-${Date.now()}`
+      const { error: uploadError } = await supabase.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type})
+      if (uploadError) throw uploadError
+      const { data: publicUrl } = supabase.storage.from('avatars').getPublicUrl(path)
+      const { data, error: updateError } = await supabase.from('customer_profiles').update({ avatar_url: publicUrl.publicUrl, updated_at: new Date().toISOString() }).eq('id',profile.id).eq('firebase_uid',firebaseUser.uid).select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
+      if (updateError) throw updateError
+      setProfile(data); setMessage('Profile photo updated.')
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not upload profile photo.') }
+    finally { setSaving(false) }
+  }
+
+  const stages = ['confirmed','processing','shipped','delivered']
+  const labels: Record<string,string> = { confirmed:'Order confirmed',processing:'Being prepared',shipped:'Shipped',delivered:'Delivered',cancelled:'Cancelled',pending_payment:'Awaiting payment' }
+  return <><StoreHeader /><main className="store-page account-page">
+    <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>
+    <div className="store-page-heading"><span className="section-kicker">Your ORO account</span><h1 className="section-title">A little more you.</h1><p className="section-intro">Your details, delivery address and every order in one place.</p></div>
+    {error && <p className="account-alert account-error" role="alert">{error}</p>}
+    {message && <p className="account-alert" role="status">{message}</p>}
+    <div className="account-layout">
+      <section className="account-profile">
+        <div className="account-profile-heading"><div className="account-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="Your profile" /> : <UserRound size={30}/>}</div><div><span className="section-kicker">Account details</span><h2>{profile?.full_name || firebaseUser.displayName || 'Welcome to ORO'}</h2><p>{firebaseUser.email || firebaseUser.phoneNumber || 'Verified Firebase account'}</p></div></div>
+        <label className="account-upload"><span>{saving ? 'Uploading…' : 'Change profile photo'}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={saving || loading} onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.currentTarget.value=''}}/></label>
+        <p className="account-photo-hint">JPG, PNG or WEBP · maximum 3 MB</p>
+        <form className="account-form account-details-form" onSubmit={save}>
+          <div className="account-details-heading"><div className="account-details-copy"><h2>Personal & delivery details</h2><p>Keep your contact and delivery details up to date for a smoother checkout.</p></div>{!editing && <button className="button-dark account-edit-button" type="button" disabled={loading || !profile} onClick={()=>setEditing(true)}>Edit profile</button>}</div>
+          {([['full_name','Full name'],['phone','Mobile number'],['address','Street address'],['city','City'],['state','State'],['postal_code','PIN code']] as const).map(([key,label])=><label className="form-field" key={key}>{label}<input required disabled={!editing || saving || loading} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></label>)}
+          {editing && <div className="account-edit-actions"><button className="button-dark full-width" disabled={saving}>{saving?'Saving…':'Save changes'}</button><button type="button" className="verification-back" disabled={saving} onClick={()=>{setEditing(false);void load()}}>Cancel</button></div>}
+          {loading && <p>Loading your saved customer details…</p>}
+        </form>
+        <button className="account-signout" type="button" onClick={()=>void onSignOut()}><LogOut size={15}/> Sign out</button>
+      </section>
+      <section className="account-orders"><div className="account-orders-heading"><Package size={20}/><h2>Order history</h2></div>
+        {loading ? <p className="account-no-orders">Loading your orders…</p> : !orders.length ? <div className="account-no-orders"><p>No previous orders are linked to this account yet.</p><Link className="text-link" href="/products">Explore the collection ↗</Link></div> : <div className="account-orders-list">{orders.map((order:any)=><article className="account-order" key={order.id}>
+          <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
+          <span className="account-order-status">{labels[order.status] || order.status} · Payment: {order.payment_status}</span>
+          {order.status !== 'cancelled' && <div className="account-tracking"><div className="account-tracking-rail"><span style={{width:`${Math.max(0,stages.indexOf(order.status))*100/3}%`}}/></div><ol className="account-tracking-steps">{['Order confirmed','Processing','Shipped','Delivered'].map((label:string,i:number)=><li key={label} className={stages.indexOf(order.status)>=i?'complete':''}><span className="account-tracking-dot"/><span>{label}</span></li>)}</ol></div>}
+          {order.tracking_number && <p className="account-order-note">Tracking ID · <strong>{order.tracking_number}</strong></p>}
+          <div className="account-order-items">{(order.order_items||[]).map((item:any,i:number)=><p key={i}>{item.product_name} · {item.color} / {item.size} × {item.quantity}</p>)}</div>
+          {(order.status_history||[]).length>0 && <ol className="account-order-timeline">{order.status_history.map((event:any)=><li key={event.id}><span>{labels[event.new_status]||event.new_status}</span><time>{new Date(event.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</time>{event.note&&<small>{event.note}</small>}</li>)}</ol>}
+        </article>)}</div>}
+      </section>
+    </div>
   </main></>
 }

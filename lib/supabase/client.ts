@@ -1,25 +1,41 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 let browserClient: SupabaseClient | null = null
+const firebaseClients = new Map<string, SupabaseClient>()
 
-export function getSupabaseBrowserClient() {
-  // Vercel's Supabase integration prefixes variables with the integration name.
-  // Keep the standard names as fallbacks for local development and manual setup.
-  const url =
-    process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key =
-    process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_ANON_KEY ||
+function getSupabasePublicConfig() {
+  const url = process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_ANON_KEY ||
     process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_PUBLISHABLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || ! key) throw new Error('Supabase public project URL/key are missing from this deployment.')
+  return { url, key }
+}
 
-  if (!url || !key) {
-    throw new Error(
-      'Supabase authentication is unavailable in this environment because its public project URL and anon/publishable key are missing. Make sure the Supabase integration variables are available to this deployment.'
-    )
+export function getSupabaseBrowserClient() {
+  if (!browserClient) {
+    const { url, key } = getSupabasePublicConfig()
+    browserClient = createClient(url, key)
   }
-
-  if (!browserClient) browserClient = createClient(url, key)
   return browserClient
+}
+
+/**
+ * Supabase client authenticated with the current Firebase ID token.
+ * Supabase project must have Firebase configured under Authentication > Third-party Auth.
+ */
+export function getFirebaseSupabaseClient(firebaseUser: {
+  uid: string
+  getIdToken: (forceRefresh?: boolean) => Promise<string>
+}) {
+  const existing = firebaseClients.get(firebaseUser.uid)
+  if (existing) return existing
+  const { url, key } = getSupabasePublicConfig()
+  const client = createClient(url, key, {
+    accessToken: async () => firebaseUser.getIdToken(),
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  firebaseClients.set(firebaseUser.uid, client)
+  return client
 }
