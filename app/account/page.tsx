@@ -309,7 +309,30 @@ export default function AccountPage() {
 
   if (!busy && !user) {
     if (!firebaseAuthReady) return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
-    if (firebaseUser) return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">Your ORO account</span><h1>You&apos;re signed in.</h1><p>{firebaseUser.displayName || 'Your account'}{firebaseUser.email ? ` · ${firebaseUser.email}` : ''}{firebaseUser.phoneNumber ? ` · ${firebaseUser.phoneNumber}` : ''}</p><button className="button-dark full-width" type="button" onClick={() => void signOutFirebase()}>Sign out</button></section></main></>
+    if (firebaseUser) return <><StoreHeader /><main className="store-page account-page">
+      <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>
+      <div className="store-page-heading"><span className="section-kicker">Your ORO account</span><h1 className="section-title">A little more you.</h1><p className="section-intro">Your details, delivery address and every order in one place.</p></div>
+      <div className="account-dashboard">
+        <section className="account-profile">
+          <div className="account-profile-heading">
+            <div className="account-avatar"><UserRound size={30} /></div>
+            <div><span className="section-kicker">Account details</span><h2>{firebaseUser.displayName || 'Welcome to ORO'}</h2><p>{firebaseUser.email || firebaseUser.phoneNumber || 'Verified ORO account'}</p></div>
+          </div>
+          <div className="account-form account-details-form">
+            <div className="account-details-heading"><div className="account-details-copy"><h2>Personal & delivery details</h2><p>Your Firebase account is signed in successfully. Profile and delivery details will be connected to your saved customer record.</p></div></div>
+            <label className="form-field">Full name<input value={firebaseUser.displayName || ''} readOnly /></label>
+            <label className="form-field">Email address<input value={firebaseUser.email || 'Not added'} readOnly /></label>
+            <label className="form-field">Mobile number<input value={firebaseUser.phoneNumber || 'Not added'} readOnly /></label>
+            <p className="account-photo-hint">You can continue testing Firebase authentication. Saved addresses and profile editing will become available after the Firebase-to-Supabase customer profile connection is completed.</p>
+          </div>
+          <button className="account-signout" type="button" onClick={() => void signOutFirebase()}><LogOut size={15} /> Sign out</button>
+        </section>
+        <section className="account-orders">
+          <div className="account-orders-heading"><Package size={20} /><h2>Order history</h2></div>
+          <div className="account-no-orders"><p>Your orders will appear here once this Firebase account is linked to your ORO customer profile.</p><Link className="text-link" href="/products">Explore the collection ↗</Link></div>
+        </section>
+      </div>
+    </main></>
     return <SignupPage />
   }
 
