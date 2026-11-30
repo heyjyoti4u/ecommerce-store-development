@@ -1592,3 +1592,16 @@ a { color: inherit; text-decoration: none; }
 .checkout-pin-status.invalid { color:#a44339; }
 .checkout-pin-status.unavailable { color:#8a6535; }
 .checkout-fields .form-field input[readonly] { background:#f6f5f0; }
+
+
+.account-delivery-estimate { margin:12px 0 2px; color:#77766f; font-size:11px; }
+.account-delivery-estimate strong { color:#29382f; font-weight:600; }
+.account-tracking { margin:22px 0 18px; padding:14px 12px 8px; background:#f7f6f1; }
+.account-tracking-rail { height:3px; margin:0 7% -2px; background:#deded5; overflow:hidden; }
+.account-tracking-rail span { display:block; height:100%; background:#29382f; transition:width .35s ease; }
+.account-tracking-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:0; padding:0; list-style:none; }
+.account-tracking-steps li { display:grid; justify-items:center; gap:7px; color:#92938b; text-align:center; font-size:9px; line-height:1.35; }
+.account-tracking-steps li.complete { color:#29382f; }
+.account-tracking-dot { width:12px; height:12px; border:2px solid #c9c9bf; border-radius:50%; background:#f7f6f1; }
+.account-tracking-steps li.complete .account-tracking-dot { border-color:#29382f; background:#29382f; box-shadow:inset 0 0 0 2px #f7f6f1; }
+.account-order-cancelled-state { margin:14px 0; color:#8b3f32; font-size:11px; }
