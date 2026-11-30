@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-import { razorpayRequest, getSupabaseAnonKey, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
+import { razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
 
 export const runtime = 'nodejs'
 
@@ -17,15 +17,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid Razorpay payment reference.' }, { status: 400 })
   }
 
-  const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = getSupabaseAnonKey()
-  if (!url || !anonKey) return NextResponse.json({ error: 'Supabase is not configured.' }, { status: 503 })
-  const account = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authorization } } })
-  const { data: authData, error: authError } = await account.auth.getUser(authorization.slice(7))
-  if (authError || !authData.user || !authData.user.email_confirmed_at) return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 })
+  let decoded: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
+  try { decoded = await verifyFirebaseIdToken(authorization.slice(7)) }
+  catch { return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 }) }
+  if (!decoded.email_verified) return NextResponse.json({ error: 'Verify your email before continuing.' }, { status: 403 })
+  const service = getSupabaseServiceClient()
+  const { data: profile, error: profileError } = await service.from('customer_profiles')
+    .select('id,user_id').eq('firebase_uid', decoded.uid).maybeSingle()
+  if (profileError || !profile?.user_id) return NextResponse.json({ error: 'Customer profile not found.' }, { status: 404 })
+  const authData = { user: { id: profile.user_id } }
 
   try {
-    const service = getSupabaseServiceClient()
     const { data: attempt, error: attemptError } = await service.from('order_payment_attempts')
       .select('id,order_id,razorpay_order_id').eq('razorpay_order_id', razorpay_order_id).maybeSingle()
     if (attemptError || !attempt || attempt.razorpay_order_id !== razorpay_order_id) return NextResponse.json({ error: 'Payment attempt was not found.' }, { status: 404 })

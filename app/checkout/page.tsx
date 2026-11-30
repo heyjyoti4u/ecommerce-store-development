@@ -4,11 +4,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import type { User } from '@supabase/supabase-js'
+import type { User } from 'firebase/auth'
 import StoreHeader from '@/components/store-header'
 import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
+import { getFirebaseAuth } from '@/lib/firebase/client'
+import { onAuthStateChanged } from 'firebase/auth'
 
 declare global {
   interface Window {
@@ -42,31 +44,36 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     let active = true
-    void (async () => {
+    const unsubscribe = onAuthStateChanged(getFirebaseAuth(), async (currentUser) => {
       try {
-        const supabase = getSupabaseBrowserClient()
-        const { data: { user: currentUser } } = await supabase.auth.getUser()
         if (!active) return
-        setUser(currentUser)
+        const verifiedUser = currentUser?.emailVerified ? currentUser : null
+        setUser(verifiedUser)
         const paymentWasCancelled = new URLSearchParams(window.location.search).get('payment') === 'cancelled'
         const cancelledOrder = new URLSearchParams(window.location.search).get('order')
         if (paymentWasCancelled) {
-          setPaymentMethod('upi')
-          setCancelledOrderId(cancelledOrder ?? '')
+          setPaymentMethod('upi'); setCancelledOrderId(cancelledOrder ?? '')
           setError('Your UPI payment was not completed. Your bag is still saved; release the pending order before retrying.')
         }
-        if (!currentUser) return
-        const { data } = await supabase.from('customer_profiles').select('full_name,phone,address,city,state,postal_code,email').eq('user_id', currentUser.id).maybeSingle()
+        if (!verifiedUser) return
+        const idToken = await verifiedUser.getIdToken()
+        const linkResponse = await fetch('/api/account/link', {
+          method: 'POST', headers: { Authorization: `Bearer ${idToken}` }, cache: 'no-store',
+        })
+        const linkResult = await linkResponse.json()
+        if (!linkResponse.ok) throw new Error(linkResult.error ?? 'Could not link your customer account.')
+        const supabase = getSupabaseBrowserClient()
+        const { data } = await supabase.from('customer_profiles')
+          .select('full_name,phone,address,city,state,postal_code,email')
+          .eq('firebase_uid', verifiedUser.uid).maybeSingle()
         if (!active) return
-        if (data) setForm({ name: data.full_name ?? '', email: currentUser.email ?? data.email ?? '', phone: data.phone ?? '', address: data.address ?? '', city: data.city ?? '', state: data.state ?? '', postal: data.postal_code ?? '' })
-        else setForm((current) => ({ ...current, email: currentUser.email ?? '' }))
+        if (data) setForm({ name: data.full_name ?? '', email: verifiedUser.email ?? data.email ?? '', phone: data.phone ?? '', address: data.address ?? '', city: data.city ?? '', state: data.state ?? '', postal: data.postal_code ?? '' })
+        else setForm((current) => ({ ...current, email: verifiedUser.email ?? '' }))
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not load your account.')
-      } finally {
-        if (active) setAuthLoading(false)
-      }
-    })()
-    return () => { active = false }
+      } finally { if (active) setAuthLoading(false) }
+    })
+    return () => { active = false; unsubscribe() }
   }, [])
 
   async function lookupPin(rawPin: string) {
@@ -118,11 +125,11 @@ export default function CheckoutPage() {
     if (!user || !cancelledOrderId || releasingCancelledOrder) return
     setReleasingCancelledOrder(true)
     try {
-      const { data: { session } } = await getSupabaseBrowserClient().auth.getSession()
-      if (!session?.access_token) throw new Error('Sign in again to release the pending order.')
+      const token = await getFirebaseAuth().currentUser?.getIdToken()
+      if (!token) throw new Error('Sign in again to release the pending order.')
       const response = await fetch('/api/orders/cancel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ orderId: cancelledOrderId, reason: 'UPI checkout was cancelled' }),
       })
       const result = await response.json()
@@ -139,12 +146,12 @@ export default function CheckoutPage() {
   async function placeOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!items.length || saving) return
-    if (!user || !user.email_confirmed_at) { setError('Confirm your account email before placing the order.'); return }
+    if (!user || !user.emailVerified) { setError('Confirm your account email before placing the order.'); return }
     setError('')
     setSaving(true)
     try {
-      const { data: { session } } = await getSupabaseBrowserClient().auth.getSession()
-      if (!session?.access_token) throw new Error('Please sign in again before placing the order.')
+      const token = await getFirebaseAuth().currentUser?.getIdToken()
+      if (!token) throw new Error('Please sign in again before placing the order.')
       if (!idempotencyKey.current || idempotencyKey.current.method !== paymentMethod) {
         idempotencyKey.current = { method: paymentMethod, key: crypto.randomUUID() }
       }
