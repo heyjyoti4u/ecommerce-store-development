@@ -68,13 +68,6 @@ export default function AccountPage() {
     if (!linkResponse.ok) { setError(linkResult.error ?? 'Could not link your customer profile.'); setBusy(false); return }
     const supabase = getSupabaseBrowserClient()
     const metadataName = current.displayName ?? ''
-    const { error: profileCreateError } = await supabase.from('customer_profiles').upsert({
-      firebase_uid: current.uid,
-      user_id: null,
-      email: (current.email ?? '').toLowerCase(),
-      full_name: metadataName || (current.email ?? '').split('@')[0],
-      phone: '', address: '', city: '', state: '', postal_code: '',
-    }, { onConflict: 'firebase_uid', ignoreDuplicates: true })
     const { data: profileRow, error: profileError } = await supabase.from('customer_profiles')
       .select('id,user_id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url')
       .eq('firebase_uid', current.uid).maybeSingle()
@@ -85,7 +78,6 @@ export default function AccountPage() {
     const { data: historyRows, error: historyError } = orderIds.length
       ? await supabase.from('order_status_history').select('id,order_id,old_status,new_status,note,created_at').in('order_id', orderIds).order('created_at', { ascending: true })
       : { data: [], error: null }
-    if (profileCreateError) setError(profileCreateError.message)
     if (profileError) setError(profileError.message)
     if (orderError) setError(orderError.message)
     if (historyError) setError(historyError.message)
