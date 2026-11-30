@@ -60,6 +60,12 @@ export default function AccountPage() {
     if (!current) { setUser(null); setProfile(null); setOrders([]); setBusy(false); return }
     if (!current.emailVerified) { setUser(null); setProfile(null); setOrders([]); setBusy(false); return }
     setUser({ id: current.uid, email: current.email ?? '' })
+    const idToken = await current.getIdToken()
+    const linkResponse = await fetch('/api/account/link', {
+      method: 'POST', headers: { Authorization: `Bearer ${idToken}` }, cache: 'no-store',
+    })
+    const linkResult = await linkResponse.json()
+    if (!linkResponse.ok) { setError(linkResult.error ?? 'Could not link your customer profile.'); setBusy(false); return }
     const supabase = getSupabaseBrowserClient()
     const metadataName = current.displayName ?? ''
     const { error: profileCreateError } = await supabase.from('customer_profiles').upsert({
