@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
 import StoreHeader from '@/components/store-header'
-import { getSupabaseBrowserClient } from '@/lib/supabase/client'
+import { getFirebaseAuth } from '@/lib/firebase/client'
+import { verifyPasswordResetCode, confirmPasswordReset } from 'firebase/auth'
 
 export default function ResetPasswordPage() {
   const [ready, setReady] = useState(false)
@@ -17,10 +18,10 @@ export default function ResetPasswordPage() {
     let active = true
     async function verifyResetSession() {
       try {
-        const { data, error: sessionError } = await getSupabaseBrowserClient().auth.getSession()
+        const code = new URLSearchParams(window.location.search).get('oobCode')
+        if (!code) throw new Error('This password reset link is invalid or has expired. Request a new one.')
+        await verifyPasswordResetCode(getFirebaseAuth(), code)
         if (!active) return
-        if (sessionError) setError(sessionError.message)
-        else if (!data.session) setError('This password reset link is invalid or has expired. Request a new one.')
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not verify reset link.')
       } finally {
@@ -37,11 +38,9 @@ export default function ResetPasswordPage() {
     if (password !== confirmPassword) { setError('The passwords do not match.'); return }
     setBusy(true)
     try {
-      const supabase = getSupabaseBrowserClient()
-      const { error: updateError } = await supabase.auth.updateUser({ password })
-      if (updateError) throw updateError
-      const { error: signOutError } = await supabase.auth.signOut()
-      if (signOutError) throw new Error('Your password was updated, but this session could not be closed. Sign out, then sign in with your new password.')
+      const code = new URLSearchParams(window.location.search).get('oobCode')
+      if (!code) throw new Error('This password reset link is invalid or has expired. Request a new one.')
+      await confirmPasswordReset(getFirebaseAuth(), code, password)
       setSaved(true)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not update your password.')
