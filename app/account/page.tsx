@@ -7,6 +7,7 @@ import StoreHeader from '@/components/store-header'
 import SignupPage from './signup/page'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 import { getAuthCallbackUrl } from '@/lib/supabase/auth-redirect'
+import { getFirebaseAuth } from '@/lib/firebase/client'
 import { formatPrice } from '@/lib/store-products'
 
 type Profile = { id: string; user_id: string; email: string; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
@@ -38,6 +39,8 @@ const orderStatusLabels: Record<string, string> = {
 
 export default function AccountPage() {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
+  const [firebaseUser, setFirebaseUser] = useState<{ displayName: string | null; email: string | null; phoneNumber: string | null } | null>(null)
+  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [form, setForm] = useState(blank)
   const [orders, setOrders] = useState<Order[]>([])
@@ -98,6 +101,27 @@ export default function AccountPage() {
     const timer = window.setTimeout(() => setResendWait((seconds) => Math.max(0, seconds - 1)), 1000)
     return () => window.clearTimeout(timer)
   }, [resendWait])
+
+  useEffect(() => {
+    let active = true
+    let unsubscribe = () => {}
+    getFirebaseAuth()
+      .then((auth) => {
+        const stopListening = auth.onAuthStateChanged((current: { displayName?: string | null; email?: string | null; phoneNumber?: string | null } | null) => {
+          if (!active) return
+          setFirebaseUser(current ? {
+            displayName: current.displayName ?? null,
+            email: current.email ?? null,
+            phoneNumber: current.phoneNumber ?? null,
+          } : null)
+          setFirebaseAuthReady(true)
+        })
+        if (active) unsubscribe = stopListening
+        else stopListening()
+      })
+      .catch(() => { if (active) setFirebaseAuthReady(true) })
+    return () => { active = false; unsubscribe() }
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -278,7 +302,16 @@ export default function AccountPage() {
     setMessage('You have signed out.')
   }
 
-  if (!busy && !user) return <SignupPage />
+  async function signOutFirebase() {
+    await (await getFirebaseAuth()).signOut()
+    setFirebaseUser(null)
+  }
+
+  if (!busy && !user) {
+    if (!firebaseAuthReady) return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
+    if (firebaseUser) return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">Your ORO account</span><h1>You&apos;re signed in.</h1><p>{firebaseUser.displayName || 'Your account'}{firebaseUser.email ? ` · ${firebaseUser.email}` : ''}{firebaseUser.phoneNumber ? ` · ${firebaseUser.phoneNumber}` : ''}</p><button className="button-dark full-width" type="button" onClick={() => void signOutFirebase()}>Sign out</button></section></main></>
+    return <SignupPage />
+  }
 
   return <><StoreHeader /><main className="store-page account-page">
     <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>
