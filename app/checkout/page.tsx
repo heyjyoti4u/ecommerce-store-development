@@ -56,6 +56,12 @@ export default function CheckoutPage() {
           setError('Your UPI payment was not completed. Your bag is still saved; release the pending order before retrying.')
         }
         if (!verifiedUser) return
+        const idToken = await verifiedUser.getIdToken()
+        const linkResponse = await fetch('/api/account/link', {
+          method: 'POST', headers: { Authorization: `Bearer ${idToken}` }, cache: 'no-store',
+        })
+        const linkResult = await linkResponse.json()
+        if (!linkResponse.ok) throw new Error(linkResult.error ?? 'Could not link your customer account.')
         const supabase = getSupabaseBrowserClient()
         const { data } = await supabase.from('customer_profiles')
           .select('full_name,phone,address,city,state,postal_code,email')
