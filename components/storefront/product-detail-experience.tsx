@@ -68,7 +68,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
     </div>
     <section className="product-shipping-info" aria-label="Shipping and returns">
       <h2>Shipping & returns</h2>
-      <p>Orders over ₹3,000 ship free. A ₹150 delivery fee applies to smaller orders. Eligible unworn items can be returned within 7 days of delivery.</p>
+      <p>Orders are typically delivered within 7 days of purchase. Orders over ₹3,000 ship free; a ₹150 delivery fee applies to smaller orders. Eligible unworn items can be returned within 7 days of delivery.</p>
       <a href="mailto:hello@oro.store">Questions? Contact us</a>
     </section>
     </section>
