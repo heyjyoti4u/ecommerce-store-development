@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
+import SignupPage from './signup/page'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 import { getAuthCallbackUrl } from '@/lib/supabase/auth-redirect'
 import { formatPrice } from '@/lib/store-products'
@@ -276,6 +277,8 @@ export default function AccountPage() {
     await getSupabaseBrowserClient().auth.signOut()
     setMessage('You have signed out.')
   }
+
+  if (!busy && !user) return <SignupPage />
 
   return <><StoreHeader /><main className="store-page account-page">
     <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>
