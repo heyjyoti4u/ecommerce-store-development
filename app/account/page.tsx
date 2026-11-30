@@ -153,10 +153,15 @@ export default function AccountPage() {
     if (!pendingEmail || resendWait > 0 || saving) return
     setSaving(true); setError(''); setMessage('')
     try {
-      const user = getFirebaseAuth().currentUser
-      if (!user || user.email?.toLowerCase() !== pendingEmail.toLowerCase()) throw new Error('Sign in again to request a verification email.')
+      let user = getFirebaseAuth().currentUser
+      if (!user) {
+        if (!password) throw new Error('Return to sign in and enter your password before requesting another verification email.')
+        user = (await signInWithEmailAndPassword(getFirebaseAuth(), pendingEmail, password)).user
+      }
+      if (user.email?.toLowerCase() !== pendingEmail.toLowerCase()) throw new Error('Sign in with the same email address to resend verification.')
+      if (user.emailVerified) { setAwaitingVerification(false); await loadAccount(); return }
       await sendEmailVerification(user, { url: window.location.origin + '/account?verified=1' })
-      await signOut(getFirebaseAuth())
+      await signOutFirebase(getFirebaseAuth())
       setResendWait(60)
       setMessage('A new verification email has been sent. Check your inbox and spam folder.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not resend verification email.') }
