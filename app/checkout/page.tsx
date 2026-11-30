@@ -21,6 +21,10 @@ type RazorpayCheckoutResponse = { razorpay_order_id: string; razorpay_payment_id
 const emptyForm: CheckoutFields = { name: '', email: '', phone: '', address: '', city: '', state: '', postal: '' }
 const digitsOnly = (value: string) => value.replace(/\D/g, '').slice(-10)
 
+type PostalLookupResponse = { Status?: string; Message?: string; PostOffice?: Array<{ Name?: string; District?: string; State?: string; Country?: string; DeliveryStatus?: string; Pincode?: string }> | null }
+
+
+
 export default function CheckoutPage() {
   const router = useRouter()
   const { items, subtotal, clear } = useCart()
@@ -28,6 +32,8 @@ export default function CheckoutPage() {
   const [user, setUser] = useState<User | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [error, setError] = useState('')
+  const [pinStatus, setPinStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid' | 'unavailable'>('idle')
+  const pinRequestId = useRef(0)
   const [saving, setSaving] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi'>('cod')
   const [cancelledOrderId, setCancelledOrderId] = useState('')
@@ -62,6 +68,49 @@ export default function CheckoutPage() {
     })()
     return () => { active = false }
   }, [])
+
+  async function lookupPin(rawPin: string) {
+    const pin = rawPin.replace(/\D/g, '').slice(0, 6)
+    const requestId = ++pinRequestId.current
+    if (pin.length !== 6) {
+      setPinStatus('idle')
+      setForm((current) => ({ ...current, postal: pin, city: '', state: '' }))
+      return
+    }
+
+    setForm((current) => ({ ...current, postal: pin, city: '', state: '' }))
+    setPinStatus('checking')
+    try {
+      const response = await fetch(`https://api.postalpincode.in/pincode/${pin}`, { cache: 'no-store' })
+      if (!response.ok) throw new Error('PIN lookup unavailable')
+      const payload = await response.json() as PostalLookupResponse[]
+      if (requestId !== pinRequestId.current) return
+      const result = payload[0]
+      const offices = result?.Status?.toLowerCase() === 'success' ? result.PostOffice ?? [] : []
+      const deliveryOffice = offices.find((office) => office.DeliveryStatus?.toLowerCase() === 'delivery') ?? offices[0]
+      if (!deliveryOffice?.State || !deliveryOffice?.District) {
+        setPinStatus('invalid')
+        return
+      }
+      setForm((current) => ({
+        ...current,
+        postal: pin,
+        city: deliveryOffice.District ?? '',
+        state: deliveryOffice.State ?? '',
+      }))
+      setPinStatus('valid')
+    } catch {
+      if (requestId === pinRequestId.current) setPinStatus('unavailable')
+    }
+  }
+
+  function updatePostal(value: string) {
+    const pin = value.replace(/\D/g, '').slice(0, 6)
+    setForm((current) => ({ ...current, postal: pin, city: '', state: '' }))
+    setPinStatus(pin.length === 6 ? 'checking' : 'idle')
+    if (pin.length === 6) void lookupPin(pin)
+    else pinRequestId.current += 1
+  }
 
   const shipping = subtotal >= 3000 || subtotal === 0 ? 0 : 150
 
@@ -182,11 +231,12 @@ export default function CheckoutPage() {
       <form className="checkout-page-form" onSubmit={placeOrder}>
         <h2>Delivery address</h2>
         <div className="checkout-fields">
-          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Street address', 'text', 'street-address'], ['city', 'City', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' ? 'full' : ''}`} key={key}>{label}<input type={type} autoComplete={autocomplete} inputMode={key === 'postal' || key === 'phone' ? 'numeric' : undefined} required maxLength={key === 'postal' ? 6 : key === 'phone' ? 15 : 240} value={form[key]} onChange={(event) => setForm({ ...form, [key]: event.target.value })} readOnly={key === 'email'} /></label>)}
+          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Street address', 'text', 'street-address'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' ? 'full' : ''}`} key={key}>{label}<input type={type} autoComplete={autocomplete} inputMode={key === 'postal' || key === 'phone' ? 'numeric' : undefined} required maxLength={key === 'postal' ? 6 : key === 'phone' ? 15 : 240} value={form[key]} onChange={(event) => key === 'postal' ? updatePostal(event.target.value) : key === 'city' || key === 'state' ? undefined : setForm({ ...form, [key]: event.target.value })} readOnly={key === 'email' || key === 'city' || key === 'state'} /></label>)}
+          {pinStatus !== 'idle' && <p className={`checkout-pin-status ${pinStatus}`} role="status">{pinStatus === 'checking' ? 'Checking PIN code…' : pinStatus === 'valid' ? 'PIN code verified. City / district and state filled automatically.' : pinStatus === 'invalid' ? 'PIN code not found. Check the 6 digits and try again.' : 'PIN lookup is temporarily unavailable. Please retry in a moment.'}</p>}
         </div>
         <section className="payment-section" aria-labelledby="payment-heading"><h2 id="payment-heading">Payment</h2><label className={`payment-choice ${paymentMethod === 'cod' ? 'selected' : ''}`}><input type="radio" name="payment" value="cod" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /> <strong>Cash on delivery</strong><span>Pay in INR when your order arrives</span></label><label className={`payment-choice ${paymentMethod === 'upi' ? 'selected' : ''}`}><input type="radio" name="payment" value="upi" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} /> <strong>UPI / online payment</strong><span className="payment-status">Secure Razorpay checkout</span></label>{paymentMethod === 'upi' && <p className="detail-note">Pay securely using Razorpay. UPI, cards and netbanking availability depends on your Razorpay account settings.</p>}{cancelledOrderId && user && <button className="verification-send" type="button" disabled={releasingCancelledOrder} onClick={() => void releaseCancelledOrder()}>{releasingCancelledOrder ? 'Releasing order…' : 'Release cancelled UPI order'}</button>}</section>
         {error && <p className="checkout-error" role="alert">{error}</p>}
-        <button className="button-dark full-width checkout-submit" type="submit" disabled={saving}>{saving ? 'Placing your order…' : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
+        <button className="button-dark full-width checkout-submit" type="submit" disabled={saving || pinStatus === 'checking' || pinStatus === 'invalid' || (form.postal.length === 6 && pinStatus !== 'valid')}>{saving ? 'Placing your order…' : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
         <p className="checkout-note">By placing your order, you agree to our terms and privacy policy.</p>
       </form>
       <aside className="cart-order-summary"><h2>Your order · {items.reduce((total, item) => total + item.quantity, 0)} {items.reduce((total, item) => total + item.quantity, 0) === 1 ? 'piece' : 'pieces'}</h2>{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p>Secure order placement · INR ₹</p></aside>
