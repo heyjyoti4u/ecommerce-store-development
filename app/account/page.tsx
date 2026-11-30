@@ -14,6 +14,18 @@ type Order = { id: string; order_number: string; total: number; status: string; 
 
 const blank = { full_name: '', phone: '', address: '', city: '', state: '', postal_code: '' }
 
+const deliveryStages = ['confirmed', 'processing', 'shipped', 'delivered'] as const
+const deliveryStageLabels = ['Order confirmed', 'Processing', 'Shipped', 'Delivered']
+function getEstimatedDelivery(createdAt: string) {
+  const date = new Date(createdAt)
+  date.setDate(date.getDate() + 7)
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+function getDeliveryProgress(status: string) {
+  if (status === 'cancelled' || status === 'pending_payment') return status === 'cancelled' ? -1 : 0
+  return Math.max(0, deliveryStages.indexOf(status as typeof deliveryStages[number]))
+}
+
 const orderStatusLabels: Record<string, string> = {
   confirmed: 'Order confirmed',
   processing: 'Being prepared',
@@ -109,6 +121,18 @@ export default function AccountPage() {
     }
     return () => { alive = false; unsubscribe() }
   }, [])
+
+  // Realtime updates are preferred; polling is a fallback when Realtime is not enabled.
+  useEffect(() => {
+    if (!profile?.id || !user) return
+    const supabase = getSupabaseBrowserClient()
+    const channel = supabase
+      .channel(`customer-orders-${profile.id}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `customer_id=eq.${profile.id}` }, () => { void loadAccount() })
+      .subscribe()
+    const refresh = window.setInterval(() => { void loadAccount() }, 15000)
+    return () => { window.clearInterval(refresh); void supabase.removeChannel(channel) }
+  }, [profile?.id, user?.id])
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(''); setMessage(''); setSaving(true)
@@ -302,8 +326,13 @@ export default function AccountPage() {
       <section className="account-orders">
         <div className="account-orders-heading"><Package size={20} /><h2>Order history</h2></div>
         {!orders.length ? <div className="account-no-orders"><p>Your past orders will appear here.</p><Link className="text-link" href="/products">Explore the collection ↗</Link></div> : <div className="account-orders-list">{orders.map((order) => <article className="account-order" key={order.id}>
-          <div className="account-order-top"><div><strong>{order.order_number}</strong><span>{new Date(order.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
+          <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN', { day:'numeric', month:'short', year:'numeric' })}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
           <span className="account-order-status">{orderStatusLabels[order.status] ?? order.status} · Payment: {order.payment_status === 'refund_pending' ? 'refund processing' : order.payment_status}</span>
+          {order.status !== 'cancelled' && <p className="account-delivery-estimate">Estimated delivery: <strong>{getEstimatedDelivery(order.created_at)}</strong></p>}
+          {order.status === 'cancelled' ? <p className="account-order-cancelled-state">This order was cancelled.</p> : order.status !== 'pending_payment' && <div className="account-tracking" aria-label={`Delivery progress for ${order.order_number}`}>
+            <div className="account-tracking-rail"><span style={{ width: `${Math.max(0, getDeliveryProgress(order.status)) / 3 * 100}%` }} /></div>
+            <ol className="account-tracking-steps">{deliveryStageLabels.map((label, index) => <li key={label} className={getDeliveryProgress(order.status) >= index ? 'complete' : ''}><span className="account-tracking-dot" /><span>{label}</span></li>)}</ol>
+          </div>}
           {order.payment_method === 'cod' && order.cod_confirmed_at && <p className="account-order-note">Cash on delivery confirmed · {new Date(order.cod_confirmed_at).toLocaleDateString('en-IN', { day:'numeric', month:'short' })}</p>}
           {order.tracking_number && <p className="account-order-note">Tracking · {order.courier_partner ? `${order.courier_partner} · ` : ''}<strong>{order.tracking_number}</strong></p>}
           <div className="account-order-items">{(order.order_items ?? []).map((item, index) => <p key={index}>{item.product_name} · {item.color} / {item.size} × {item.quantity}</p>)}</div>
