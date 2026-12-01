@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import {useState,type FormEvent} from 'react'
 import StoreHeader from '@/components/store-header'
-import {getFirebaseAuth,getFirebaseEmailErrorMessage} from '@/lib/firebase/client'
+import {getFirebaseAuth,getFirebaseEmailErrorMessage,sendFirebaseVerificationEmail} from '@/lib/firebase/client'
 
 export default function SigninPage(){
  const [method,setMethod]=useState<'email'|'mobile'>('email'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[phone,setPhone]=useState('+91'),[otp,setOtp]=useState('')
@@ -28,10 +28,10 @@ export default function SigninPage(){
    const auth=await getFirebaseAuth()
    const credential=await auth.signInWithEmailAndPassword(email.trim().toLowerCase(),password)
    if(!credential.user.emailVerified){
-    try{await credential.user.sendEmailVerification()}
+    try{await sendFirebaseVerificationEmail(credential.user)}
     catch(cause){await auth.signOut();throw new Error(getFirebaseEmailErrorMessage(cause,'verification'))}
-    await auth.signOut()
-    throw new Error('Please verify your email first. We have sent a fresh verification link.')
+    location.assign('/account?verification=pending')
+    return
    }
    const requestedNext=new URLSearchParams(location.search).get('next')
    const safeNext=requestedNext?.startsWith('/')&&!requestedNext.startsWith('//')?requestedNext:'/account'
