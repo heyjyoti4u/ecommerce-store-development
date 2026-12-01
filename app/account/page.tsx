@@ -155,6 +155,36 @@ export default function AccountPage() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!firebaseUser?.email || firebaseUser.emailVerified) return
+    let active = true
+    let checking = false
+    const checkVerification = async () => {
+      if (checking) return
+      checking = true
+      try {
+        const auth = await getFirebaseAuth()
+        const current = auth.currentUser
+        if (!current?.email || current.uid !== firebaseUser.uid) return
+        await current.reload()
+        if (!active || !current.emailVerified) return
+        await current.getIdToken(true)
+        if (!active) return
+        window.history.replaceState(null, '', '/account')
+        setFirebaseUser(toFirebaseUserSnapshot(current))
+      } catch {
+        // Keep the confirmation screen visible; the customer can retry manually.
+      } finally {
+        checking = false
+      }
+    }
+    const interval = window.setInterval(() => { void checkVerification() }, 5000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [firebaseUser?.uid, firebaseUser?.emailVerified])
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!user) return
     setSaving(true); setError(''); setMessage('')
