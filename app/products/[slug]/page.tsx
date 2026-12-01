@@ -7,7 +7,6 @@ import { getCatalog, getProduct } from '@/lib/catalog'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-export async function generateStaticParams() { return (await getCatalog()).map((product) => ({ slug: product.id })) }
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const product = await getProduct(slug)
