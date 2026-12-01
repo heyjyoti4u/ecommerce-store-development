@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-import { razorpayRequest, getSupabaseAnonKey, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 
 export const runtime = 'nodejs'
 
@@ -17,15 +17,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid Razorpay payment reference.' }, { status: 400 })
   }
 
-  const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = getSupabaseAnonKey()
-  if (!url || !anonKey) return NextResponse.json({ error: 'Supabase is not configured.' }, { status: 503 })
-  const account = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authorization } } })
-  const { data: authData, error: authError } = await account.auth.getUser(authorization.slice(7))
-  if (authError || !authData.user || !authData.user.email_confirmed_at) return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 })
+  let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
+  try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
+  catch { return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 }) }
+
 
   try {
     const service = getSupabaseServiceClient()
+    const { data: profile, error: profileError } = await service.from('customer_profiles')
+      .select('id,user_id').eq('firebase_uid', firebaseUser.uid).maybeSingle()
+    if (profileError || !profile?.user_id) return NextResponse.json({ error: 'Customer profile not found.' }, { status: 404 })
     const { data: attempt, error: attemptError } = await service.from('order_payment_attempts')
       .select('id,order_id,razorpay_order_id').eq('razorpay_order_id', razorpay_order_id).maybeSingle()
     if (attemptError || !attempt || attempt.razorpay_order_id !== razorpay_order_id) return NextResponse.json({ error: 'Payment attempt was not found.' }, { status: 404 })
@@ -33,8 +34,7 @@ export async function POST(request: Request) {
       .select('id,order_number,total,customer_id,payment_status,razorpay_order_id')
       .eq('id', attempt.order_id).maybeSingle()
     if (orderError || !order || order.razorpay_order_id !== razorpay_order_id) return NextResponse.json({ error: 'Order was not found.' }, { status: 404 })
-    const { data: profile } = await service.from('customer_profiles').select('id').eq('user_id', authData.user.id).maybeSingle()
-    if (!profile || profile.id !== order.customer_id) return NextResponse.json({ error: 'This payment does not belong to your account.' }, { status: 403 })
+    if (profile.id !== order.customer_id) return NextResponse.json({ error: 'This payment does not belong to your account.' }, { status: 403 })
 
     // Verify against the Razorpay order ID stored by our server, not a client-supplied value.
     const secret = process.env.RAZORPAY_KEY_SECRET
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     if (payment.amount !== Math.round(Number(order.total) * 100)) return NextResponse.json({ error: 'Payment amount does not match the order total.' }, { status: 409 })
 
     const { data, error } = await service.rpc('confirm_account_payment', {
-      p_user_id: authData.user.id, p_order_id: order.id, p_attempt_id: attempt.id,
+      p_user_id: profile.user_id, p_order_id: order.id, p_attempt_id: attempt.id,
       p_session_id: razorpay_order_id, p_payment_intent_id: razorpay_payment_id,
     })
     if (error || !data) {
