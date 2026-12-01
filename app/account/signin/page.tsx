@@ -28,9 +28,10 @@ export default function SigninPage(){
    const auth=await getFirebaseAuth()
    const credential=await auth.signInWithEmailAndPassword(email.trim().toLowerCase(),password)
    if(!credential.user.emailVerified){
+    let emailSendFailed=false
     try{await sendFirebaseVerificationEmail(credential.user)}
-    catch(cause){await auth.signOut();throw new Error(getFirebaseEmailErrorMessage(cause,'verification'))}
-    location.assign('/account?verification=pending')
+    catch{emailSendFailed=true}
+    location.assign(emailSendFailed?'/account?verification=pending&emailSendFailed=1':'/account?verification=pending')
     return
    }
    const requestedNext=new URLSearchParams(location.search).get('next')
