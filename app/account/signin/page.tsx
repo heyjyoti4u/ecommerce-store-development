@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import {useState,type FormEvent} from 'react'
 import StoreHeader from '@/components/store-header'
-import {getFirebaseAuth} from '@/lib/firebase/client'
+import {getFirebaseAuth,getFirebaseEmailErrorMessage} from '@/lib/firebase/client'
 
 export default function SigninPage(){
  const [method,setMethod]=useState<'email'|'mobile'>('email'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[phone,setPhone]=useState('+91'),[otp,setOtp]=useState('')
@@ -14,12 +14,12 @@ export default function SigninPage(){
   setBusy(true)
   try{
    const auth=await getFirebaseAuth()
-   await auth.sendPasswordResetEmail(normalized,{url:`${window.location.origin}/account/signin`})
+   await auth.sendPasswordResetEmail(normalized)
    setMessage('If an account exists for that email, Firebase has sent a password reset link.')
   }catch(cause){
    const code=(cause as {code?:string})?.code
    if(code==='auth/user-not-found')setMessage('If an account exists for that email, Firebase has sent a password reset link.')
-   else setError('Firebase could not send the reset email. Check the address and try again.')
+   else setError(getFirebaseEmailErrorMessage(cause,'reset'))
   }finally{setBusy(false)}
  }
  async function emailSignin(e:FormEvent<HTMLFormElement>){
@@ -28,7 +28,8 @@ export default function SigninPage(){
    const auth=await getFirebaseAuth()
    const credential=await auth.signInWithEmailAndPassword(email.trim().toLowerCase(),password)
    if(!credential.user.emailVerified){
-    await credential.user.sendEmailVerification()
+    try{await credential.user.sendEmailVerification()}
+    catch(cause){await auth.signOut();throw new Error(getFirebaseEmailErrorMessage(cause,'verification'))}
     await auth.signOut()
     throw new Error('Please verify your email first. We have sent a fresh verification link.')
    }

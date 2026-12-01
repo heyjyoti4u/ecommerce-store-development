@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import SignupPage from './signup/page'
-import { getFirebaseAuth } from '@/lib/firebase/client'
+import { getFirebaseAuth, getFirebaseEmailErrorMessage } from '@/lib/firebase/client'
 import { formatPrice } from '@/lib/store-products'
 
 type Profile = { id: string; user_id: string | null; firebase_uid: string; email: string | null; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
@@ -207,10 +207,10 @@ export default function AccountPage() {
       const auth = await getFirebaseAuth()
       const current = auth.currentUser
       if (!current?.email) throw new Error('An email address is not available for this account.')
-      await current.sendEmailVerification({ url: `${window.location.origin}/account` })
+      await current.sendEmailVerification()
       setMessage('Verification link sent. Verify your email, then return here to load your existing account and orders.')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not send the verification email.')
+      setError(getFirebaseEmailErrorMessage(cause, 'verification'))
     } finally { setSaving(false) }
   }
 
