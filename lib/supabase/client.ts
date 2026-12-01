@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { getFirebaseAuth } from '@/lib/firebase/client'
 
 let browserClient: SupabaseClient | null = null
 const firebaseClients = new Map<string, SupabaseClient>()
@@ -16,7 +17,13 @@ function getSupabasePublicConfig() {
 export function getSupabaseBrowserClient() {
   if (!browserClient) {
     const { url, key } = getSupabasePublicConfig()
-    browserClient = createClient(url, key)
+    browserClient = createClient(url, key, {
+      accessToken: async () => {
+        const auth = await getFirebaseAuth()
+        const user = auth.currentUser
+        return user ? user.getIdToken() : null
+      },
+    })
   }
   return browserClient
 }
