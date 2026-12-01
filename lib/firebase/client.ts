@@ -41,3 +41,18 @@ export async function getFirebaseAuth(): Promise<any> {
   })()
   return loading
 }
+
+export function getFirebaseEmailErrorMessage(cause: unknown, action: 'verification' | 'reset') {
+  const error = cause as { code?: string; message?: string } | null
+  const label = action === 'verification' ? 'verification' : 'password reset'
+  if (error?.code === 'auth/too-many-requests') return 'Too many attempts. Wait a few minutes before requesting another email.'
+  if (error?.code === 'auth/network-request-failed') return 'Firebase could not reach its email service. Check your connection and try again.'
+  if (error?.code === 'auth/operation-not-allowed') return 'Email/password sign-in is disabled. Enable it in Firebase Console under Authentication > Sign-in method.'
+  if (error?.code === 'auth/unauthorized-continue-uri' || error?.code === 'auth/invalid-continue-uri') {
+    return 'Firebase rejected the return domain. Add this app domain under Firebase Authentication > Settings > Authorized domains.'
+  }
+  if (error?.message?.toLowerCase().includes('json')) {
+    return `Firebase returned an invalid response while sending the ${label} email. Check Firebase Authentication > Templates, then try again.`
+  }
+  return `Firebase could not send the ${label} email${error?.code ? ` (${error.code})` : ''}. Check the Firebase Authentication email template and try again.`
+}
