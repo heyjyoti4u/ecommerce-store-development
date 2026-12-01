@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-import { getRazorpayCredentials, razorpayRequest, getSupabaseAnonKey, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { getRazorpayCredentials, razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 
 export const runtime = 'nodejs'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -17,11 +17,12 @@ export async function POST(request: Request) {
   }
   if (Number(request.headers.get('content-length') ?? 0) > 64 * 1024) return NextResponse.json({ error: 'Checkout request is too large.' }, { status: 413 })
 
-  const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = getSupabaseAnonKey()
   const authorization = request.headers.get('authorization')
-  if (!url || !anonKey) return NextResponse.json({ error: 'Supabase is not configured for checkout.' }, { status: 503 })
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in and confirm your email before placing an order.' }, { status: 401 })
+  let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
+  try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
+  catch { return NextResponse.json({ error: 'Please sign in again and confirm your email before placing the order.' }, { status: 401 }) }
+  if (!firebaseUser.email || !firebaseUser.email_verified) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
 
   let body: Record<string, unknown>
   try { body = await request.json() as Record<string, unknown> } catch { return NextResponse.json({ error: 'Invalid checkout details.' }, { status: 400 }) }
@@ -73,22 +74,22 @@ export async function POST(request: Request) {
     normalized.set(key, { product_id, size, color, quantity: next })
   }
 
-  const account = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authorization } } })
-  const { data: authData, error: authError } = await account.auth.getUser(authorization.slice(7))
-  if (authError || !authData.user) return NextResponse.json({ error: 'Please sign in again before placing the order.' }, { status: 401 })
-  if (!authData.user.email_confirmed_at || email !== authData.user.email?.toLowerCase()) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
+  const service = getSupabaseServiceClient()
+  const { data: profile, error: profileLookupError } = await service.from('customer_profiles')
+    .select('id,user_id').eq('firebase_uid', firebaseUser.uid).maybeSingle()
+  if (profileLookupError || !profile?.user_id) return NextResponse.json({ error: 'Customer profile not found. Please refresh your account and try again.' }, { status: 404 })
+  if (email !== firebaseUser.email.toLowerCase()) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
 
-  const { error: profileError } = await account.from('customer_profiles').update({
+  const { error: profileError } = await service.from('customer_profiles').update({
     full_name: String(customer.name).trim(), phone, address: String(customer.address).trim(),
     city: String(customer.city).trim(), state: String(customer.state).trim(),
     postal_code: String(customer.postal).trim(), updated_at: new Date().toISOString(),
-  }).eq('user_id', authData.user.id)
+  }).eq('id', profile.id).eq('firebase_uid', firebaseUser.uid)
   if (profileError) return NextResponse.json({ error: 'Please complete your saved profile details before placing the order.' }, { status: 400 })
 
   try {
-    const service = getSupabaseServiceClient()
     const { data: order, error: orderError } = await service.rpc('create_account_order', {
-      p_user_id: authData.user.id, p_items: [...normalized.values()],
+      p_user_id: profile.user_id, p_items: [...normalized.values()],
       p_payment_method: paymentMethod, p_idempotency_key: idempotencyKey,
     })
     if (orderError || !order) {
@@ -99,7 +100,7 @@ export async function POST(request: Request) {
     if (paymentMethod === 'cod') return NextResponse.json({ orderNumber: order.order_number, total: Number(order.total), currency: 'INR', paymentMethod: 'cod' }, { status: 201 })
 
     const { data: attempts, error: attemptError } = await service.rpc('begin_account_payment', {
-      p_user_id: authData.user.id, p_order_id: order.order_id, p_request_id: idempotencyKey,
+      p_user_id: profile.user_id, p_order_id: order.order_id, p_request_id: idempotencyKey,
     })
     if (attemptError || !attempts?.[0]) throw new Error(attemptError?.message ?? 'Could not start payment attempt')
     let attempt = attempts[0]
@@ -114,11 +115,11 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           amount: Math.round(Number(order.total) * 100), currency: 'INR',
           receipt: String(order.order_number).slice(0, 40),
-          notes: { order_id: order.order_id, user_id: authData.user.id, attempt_id: attempt.attempt_id },
+          notes: { order_id: order.order_id, user_id: profile.user_id, attempt_id: attempt.attempt_id },
         }),
       })
       const { error: attachError } = await service.rpc('attach_account_payment_session', {
-        p_user_id: authData.user.id, p_order_id: order.order_id,
+        p_user_id: profile.user_id, p_order_id: order.order_id,
         p_attempt_id: attempt.attempt_id, p_session_id: razorpayOrder.id,
       })
       if (attachError) throw new Error(attachError.message)
