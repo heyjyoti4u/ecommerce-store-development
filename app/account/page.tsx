@@ -351,13 +351,7 @@ function FirebaseAccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: a
     <div className="store-page-heading"><span className="section-kicker">Your ORO account</span><h1 className="section-title">A little more you.</h1><p className="section-intro">Your details, delivery address and every order in one place.</p></div>
     {error && <p className="account-alert account-error" role="alert">{error}</p>}
     {message && <p className="account-alert" role="status">{message}</p>}
-    {busy ? <p>Loading your account…</p> : !profile ? <section className="account-auth account-verification">
-      <span className="section-kicker">Your ORO account</span>
-      <h2>We couldn&apos;t load your customer profile yet.</h2>
-      <p>If this is an existing email account, verify your email so we can safely match it to your saved delivery details and order history.</p>
-      {error.toLowerCase().includes('verify') && user.email && <button className="button-dark full-width" type="button" disabled={saving} onClick={() => void sendEmailVerification()}>{saving ? 'Sending…' : 'Send verification email'}</button>}
-      <button className="verification-back" type="button" onClick={() => void signOut()}>Sign out</button>
-    </section> : <div className="account-layout">
+    <div className="account-layout">
       <section className="account-profile">
         <div className="account-profile-heading"><div className="account-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="Your profile" /> : <UserRound size={30}/>}</div><div><span className="section-kicker">Account details</span><h2>{profile?.full_name || firebaseUser.displayName || 'Welcome to ORO'}</h2><p>{firebaseUser.email || firebaseUser.phoneNumber || 'Verified Firebase account'}</p></div></div>
         <label className="account-upload"><span>{saving ? 'Uploading…' : 'Change profile photo'}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={saving || loading} onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);e.currentTarget.value=''}}/></label>
