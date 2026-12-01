@@ -122,18 +122,27 @@ async function getOrCreateProfile(
   return profile
 }
 
-export async function GET(request: Request) {
+async function getFirebaseUser(request: Request) {
   const authorization = request.headers.get('authorization')
   if (!authorization?.startsWith('Bearer ')) {
-    return response({ error: 'Sign in to view your account.' }, 401)
+    return { user: null, error: response({ error: 'Sign in to view your account.' }, 401) }
   }
 
-  let user: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try {
-    user = await verifyFirebaseIdToken(authorization.slice(7))
-  } catch {
-    return response({ error: 'Your session expired. Sign in again.' }, 401)
+    return { user: await verifyFirebaseIdToken(authorization.slice(7)), error: null }
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : ''
+    if (message.toLowerCase().includes('verify your email')) {
+      return { user: null, error: response({ error: 'Verify your email before accessing your customer profile.' }, 403) }
+    }
+    return { user: null, error: response({ error: 'Your session expired. Sign in again.' }, 401) }
   }
+}
+
+export async function GET(request: Request) {
+  const { user, error: authError } = await getFirebaseUser(request)
+  if (authError) return authError
+  if (!user) return response({ error: 'Sign in to view your account.' }, 401)
 
   try {
     const database = getSupabaseServiceClient()
@@ -180,5 +189,79 @@ export async function GET(request: Request) {
     }
     console.error('[account] Account data request failed:', message || 'Unknown error')
     return response({ error: 'Could not load your account right now. Please try again shortly.' }, 503)
+  }
+}
+
+export async function PATCH(request: Request) {
+  const { user, error: authError } = await getFirebaseUser(request)
+  if (authError) return authError
+  if (!user) return response({ error: 'Sign in to update your account.' }, 401)
+
+  try {
+    const database = getSupabaseServiceClient()
+    const profile = await getOrCreateProfile(database, user)
+
+    if (request.headers.get('content-type')?.includes('multipart/form-data')) {
+      const formData = await request.formData()
+      const avatar = formData.get('avatar')
+      if (!(avatar instanceof File)) return response({ error: 'Choose a profile photo to upload.' }, 400)
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(avatar.type) || avatar.size > 3 * 1024 * 1024) {
+        return response({ error: 'Choose a JPG, PNG or WEBP image under 3 MB.' }, 400)
+      }
+
+      const path = `${user.uid}/avatar-${Date.now()}`
+      const { error: uploadError } = await database.storage.from('avatars').upload(path, avatar, {
+        upsert: true,
+        contentType: avatar.type,
+      })
+      if (uploadError) throw uploadError
+
+      const { data: publicUrl } = database.storage.from('avatars').getPublicUrl(path)
+      const { data, error } = await database
+        .from('customer_profiles')
+        .update({ avatar_url: publicUrl.publicUrl, updated_at: new Date().toISOString() })
+        .eq('id', profile.id)
+        .eq('firebase_uid', user.uid)
+        .select(profileColumns)
+        .single()
+      if (error) throw error
+      return response({ profile: data })
+    }
+
+    const input = await request.json()
+    const fields = ['full_name', 'phone', 'address', 'city', 'state', 'postal_code'] as const
+    const limits: Record<(typeof fields)[number], number> = {
+      full_name: 120,
+      phone: 40,
+      address: 250,
+      city: 100,
+      state: 100,
+      postal_code: 20,
+    }
+    const updates: Record<string, string> = {}
+    for (const field of fields) {
+      const value = input?.[field]
+      if (typeof value !== 'string' || value.trim().length > limits[field]) {
+        return response({ error: 'Check your profile details and try again.' }, 400)
+      }
+      updates[field] = value.trim()
+    }
+    if (!updates.full_name || !updates.phone) {
+      return response({ error: 'Full name and mobile number are required.' }, 400)
+    }
+
+    const { data, error } = await database
+      .from('customer_profiles')
+      .update({ ...updates, updated_at: new Date().toISOString() })
+      .eq('id', profile.id)
+      .eq('firebase_uid', user.uid)
+      .select(profileColumns)
+      .single()
+    if (error) throw error
+    return response({ profile: data })
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : ''
+    console.error('[account] Profile update failed:', message || 'Unknown error')
+    return response({ error: 'Could not save your profile right now. Please try again.' }, 500)
   }
 }

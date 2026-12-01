@@ -34,5 +34,8 @@ export async function verifyFirebaseIdToken(token: string) {
   if (!decoded.uid || decoded.firebase?.sign_in_provider === 'anonymous') {
     throw new Error('A verified Firebase account is required.')
   }
+  if (decoded.email && !decoded.email_verified) {
+    throw new Error('Please verify your email address before continuing.')
+  }
   return decoded
 }

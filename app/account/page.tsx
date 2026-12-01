@@ -5,7 +5,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import SignupPage from './signup/page'
-import { getSupabaseBrowserClient, getFirebaseSupabaseClient } from '@/lib/supabase/client'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 import { formatPrice } from '@/lib/store-products'
 
@@ -136,28 +135,21 @@ export default function AccountPage() {
     }
   }, [])
 
-  useEffect(() => {
-    if (!profile?.id || !user) return
-    const supabase = getSupabaseBrowserClient()
-    const refreshAccount = () => {
-      void getFirebaseAuth().then((auth) => loadAccount(auth.currentUser))
-    }
-    const channel = supabase
-      .channel(`customer-orders-${profile.id}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `customer_id=eq.${profile.id}` }, refreshAccount)
-      .subscribe()
-    const refresh = window.setInterval(refreshAccount, 15000)
-    return () => { window.clearInterval(refresh); void supabase.removeChannel(channel) }
-  }, [profile?.id, user?.id])
-
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!user) return
     setSaving(true); setError(''); setMessage('')
     try {
-      const supabase = getSupabaseBrowserClient()
-      const { data, error: saveError } = await supabase.from('customer_profiles').update({ ...form, updated_at: new Date().toISOString() }).eq('firebase_uid', user.id).select('id,user_id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
-      if (saveError) throw saveError
-      setProfile(data as Profile); setIsEditingProfile(false); setMessage('Profile saved successfully.')
+      const auth = await getFirebaseAuth()
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error('Sign in again to save your profile.')
+      const response = await fetch('/api/account/data', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not save profile.')
+      setProfile(result.profile as Profile); setIsEditingProfile(false); setMessage('Profile saved successfully.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save profile.') }
     finally { setSaving(false) }
   }
@@ -169,14 +161,19 @@ export default function AccountPage() {
     }
     setSaving(true); setError('')
     try {
-      const supabase = getSupabaseBrowserClient()
-      const path = `${user.id}/avatar-${Date.now()}`
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type })
-      if (uploadError) throw uploadError
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-      const { data: saved, error: saveError } = await supabase.from('customer_profiles').update({ avatar_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('firebase_uid', user.id).select('id,user_id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
-      if (saveError) throw saveError
-      setProfile(saved as Profile); setMessage('Profile photo updated.')
+      const auth = await getFirebaseAuth()
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error('Sign in again to update your profile photo.')
+      const body = new FormData()
+      body.set('avatar', file)
+      const response = await fetch('/api/account/data', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+        body,
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Photo upload failed.')
+      setProfile(result.profile as Profile); setMessage('Profile photo updated.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Photo upload failed.') }
     finally { setSaving(false) }
   }
@@ -232,6 +229,10 @@ export default function AccountPage() {
     return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
   }
 
+  if (firebaseUser?.email && !firebaseUser.emailVerified) {
+    return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">One last step</span><h1>Verify your email</h1><p>Firebase needs to confirm your email before your profile and order history can be opened.</p>{error && <p className="account-alert account-error" role="alert">{error}</p>}{message && <p className="account-alert" role="status">{message}</p>}<button className="button-dark full-width" type="button" disabled={saving} onClick={() => void sendEmailVerification()}>{saving ? 'Sending…' : 'Resend verification email'}</button><button className="verification-back" type="button" onClick={() => void signOutFirebase()}>Sign out</button></section></main></>
+  }
+
   if (firebaseUser) {
     return <FirebaseAccountDashboard firebaseUser={firebaseUser} onSignOut={signOutFirebase} />
   }
@@ -254,53 +255,17 @@ function FirebaseAccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: a
   async function load() {
     setLoading(true); setError('')
     try {
-      const supabase = getFirebaseSupabaseClient(firebaseUser)
-      let { data: row, error: profileError } = await supabase.from('customer_profiles')
-        .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url')
-        .eq('firebase_uid', firebaseUser.uid).maybeSingle()
-      if (profileError) throw profileError
-
-      // Link an existing customer record only when Firebase confirms ownership of that email.
-      if (!row && firebaseUser.email && firebaseUser.emailVerified) {
-        const { data: legacy, error: legacyError } = await supabase.from('customer_profiles')
-          .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url')
-          .ilike('email', firebaseUser.email).maybeSingle()
-        if (legacyError) throw legacyError
-        if (legacy && !legacy.firebase_uid) {
-          const { data: linked, error: linkError } = await supabase.from('customer_profiles')
-            .update({ firebase_uid: firebaseUser.uid, updated_at: new Date().toISOString() })
-            .eq('id', legacy.id).is('firebase_uid', null)
-            .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').maybeSingle()
-          if (linkError) throw linkError
-          row = linked
-        }
-      }
-
-      if (!row) {
-        const { data: created, error: createError } = await supabase.from('customer_profiles').insert({
-          firebase_uid: firebaseUser.uid,
-          email: firebaseUser.email || '',
-          full_name: firebaseUser.displayName || '',
-          phone: firebaseUser.phoneNumber || '',
-          address: '', city: '', state: '', postal_code: '',
-        }).select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
-        if (createError) throw createError
-        row = created
-      }
+      const token = await firebaseUser.getIdToken()
+      const response = await fetch('/api/account/data', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not load your customer profile.')
+      const row = result.profile
       setProfile(row)
       setForm({ full_name: row.full_name || firebaseUser.displayName || '', phone: row.phone || firebaseUser.phoneNumber || '', address: row.address || '', city: row.city || '', state: row.state || '', postal_code: row.postal_code || '' })
-      const { data: orderRows, error: orderError } = await supabase.from('orders')
-        .select('id,order_number,total,status,payment_status,payment_method,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)')
-        .eq('customer_id', row.id).order('created_at', { ascending: false })
-      if (orderError) throw orderError
-      const ids = (orderRows || []).map((order: any) => order.id)
-      const { data: events, error: historyError } = ids.length
-        ? await supabase.from('order_status_history').select('id,order_id,old_status,new_status,note,created_at').in('order_id', ids).order('created_at', { ascending: true })
-        : { data: [], error: null }
-      if (historyError) throw historyError
-      const byOrder = new Map<string, any[]>()
-      for (const event of events || []) byOrder.set(event.order_id, [...(byOrder.get(event.order_id) || []), event])
-      setOrders((orderRows || []).map((order: any) => ({ ...order, status_history: byOrder.get(order.id) || [] })))
+      setOrders(result.orders || [])
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load your customer profile.')
     } finally { setLoading(false) }
@@ -312,17 +277,15 @@ function FirebaseAccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: a
     event.preventDefault(); if (!profile) return
     setSaving(true); setError(''); setMessage('')
     try {
-      const supabase = getFirebaseSupabaseClient(firebaseUser)
-      const { data, error: saveError } = await supabase.from('customer_profiles')
-        .update({ ...form, email: firebaseUser.email || profile.email || '', updated_at: new Date().toISOString() })
-        .eq('id', profile.id).eq('firebase_uid', firebaseUser.uid)
-        .select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
-      if (saveError) throw saveError
-      setProfile(data); setEditing(false); setMessage('Your details have been saved.')
-      if (form.full_name && form.full_name !== firebaseUser.displayName) {
-        const auth = await getFirebaseAuth()
-        await auth.currentUser?.updateProfile({ displayName: form.full_name })
-      }
+      const token = await firebaseUser.getIdToken()
+      const response = await fetch('/api/account/data', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not save your details.')
+      setProfile(result.profile); setEditing(false); setMessage('Your details have been saved.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save your details.') }
     finally { setSaving(false) }
   }
@@ -332,14 +295,17 @@ function FirebaseAccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: a
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 3*1024*1024) { setError('Choose a JPG, PNG or WEBP image under 3 MB.'); return }
     setSaving(true); setError('')
     try {
-      const supabase = getFirebaseSupabaseClient(firebaseUser)
-      const path = `${firebaseUser.uid}/avatar-${Date.now()}`
-      const { error: uploadError } = await supabase.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type})
-      if (uploadError) throw uploadError
-      const { data: publicUrl } = supabase.storage.from('avatars').getPublicUrl(path)
-      const { data, error: updateError } = await supabase.from('customer_profiles').update({ avatar_url: publicUrl.publicUrl, updated_at: new Date().toISOString() }).eq('id',profile.id).eq('firebase_uid',firebaseUser.uid).select('id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
-      if (updateError) throw updateError
-      setProfile(data); setMessage('Profile photo updated.')
+      const token = await firebaseUser.getIdToken()
+      const body = new FormData()
+      body.set('avatar', file)
+      const response = await fetch('/api/account/data', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+        body,
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not upload profile photo.')
+      setProfile(result.profile); setMessage('Profile photo updated.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not upload profile photo.') }
     finally { setSaving(false) }
   }
