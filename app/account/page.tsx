@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import SignupPage from './signup/page'
-import { getFirebaseAuth, getFirebaseEmailErrorMessage } from '@/lib/firebase/client'
+import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { formatPrice } from '@/lib/store-products'
 
 type Profile = { id: string; user_id: string | null; firebase_uid: string; email: string | null; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
@@ -13,6 +13,17 @@ type OrderEvent = { id: number; old_status: string | null; new_status: string; n
 type Order = { id: string; order_number: string; total: number; status: string; payment_status: string; payment_method: string; tracking_number: string | null; courier_partner: string | null; cod_confirmed_at: string | null; created_at: string; order_items: { product_name: string; unit_price: number; size: string; color: string; quantity: number; line_total: number }[]; status_history: OrderEvent[] }
 
 const blank = { full_name: '', phone: '', address: '', city: '', state: '', postal_code: '' }
+
+function toFirebaseUserSnapshot(current: any | null) {
+  return current ? {
+    displayName: current.displayName ?? null,
+    email: current.email ?? null,
+    phoneNumber: current.phoneNumber ?? null,
+    uid: current.uid,
+    emailVerified: Boolean(current.emailVerified),
+    getIdToken: current.getIdToken.bind(current),
+  } : null
+}
 
 const deliveryStages = ['confirmed', 'processing', 'shipped', 'delivered'] as const
 const deliveryStageLabels = ['Order confirmed', 'Processing', 'Shipped', 'Delivered']
@@ -49,6 +60,7 @@ export default function AccountPage() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const loadRequest = useRef(0)
+  const authStateRequest = useRef(0)
 
   async function loadAccount(current: any | null) {
     const requestId = ++loadRequest.current
@@ -106,16 +118,24 @@ export default function AccountPage() {
       .then((auth) => {
         const stopListening = auth.onAuthStateChanged((current: any | null) => {
           if (!active) return
-          setFirebaseUser(current ? {
-            displayName: current.displayName ?? null,
-            email: current.email ?? null,
-            phoneNumber: current.phoneNumber ?? null,
-            uid: current.uid,
-            emailVerified: Boolean(current.emailVerified),
-            getIdToken: current.getIdToken.bind(current),
-          } : null)
-          setFirebaseAuthReady(true)
-          void loadAccount(current)
+          const requestId = ++authStateRequest.current
+          void (async () => {
+            const returnedFromVerification = new URLSearchParams(window.location.search).get('emailVerified') === '1'
+            if (current && returnedFromVerification) {
+              try {
+                await current.reload()
+                await current.getIdToken(true)
+              } catch {
+                if (active) setError('We could not refresh your verification status. Try the check button again.')
+              }
+              if (!active || requestId !== authStateRequest.current) return
+              if (current.emailVerified) window.history.replaceState(null, '', '/account')
+            }
+            if (!active || requestId !== authStateRequest.current) return
+            setFirebaseUser(toFirebaseUserSnapshot(current))
+            setFirebaseAuthReady(true)
+            void loadAccount(current?.email && !current.emailVerified ? null : current)
+          })()
         })
         if (active) unsubscribe = stopListening
         else stopListening()
@@ -207,10 +227,31 @@ export default function AccountPage() {
       const auth = await getFirebaseAuth()
       const current = auth.currentUser
       if (!current?.email) throw new Error('An email address is not available for this account.')
-      await current.sendEmailVerification()
-      setMessage('Verification link sent. Verify your email, then return here to load your existing account and orders.')
+      const automaticReturn = await sendFirebaseVerificationEmail(current)
+      setMessage(automaticReturn
+        ? 'Confirmation email sent. Open the link, confirm your address, then choose Continue to return to ORO.'
+        : 'Confirmation email sent. After confirming, return here and check your email status.')
     } catch (cause) {
       setError(getFirebaseEmailErrorMessage(cause, 'verification'))
+    } finally { setSaving(false) }
+  }
+
+  async function checkEmailVerification() {
+    setSaving(true); setError(''); setMessage('')
+    try {
+      const auth = await getFirebaseAuth()
+      const current = auth.currentUser
+      if (!current?.email) throw new Error('Sign in again to check your email confirmation.')
+      await current.reload()
+      await current.getIdToken(true)
+      if (!current.emailVerified) {
+        setMessage('Your email is not confirmed yet. Open the link in your inbox, then check again.')
+        return
+      }
+      window.history.replaceState(null, '', '/account')
+      setFirebaseUser(toFirebaseUserSnapshot(current))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not check your email confirmation.')
     } finally { setSaving(false) }
   }
 
@@ -230,7 +271,7 @@ export default function AccountPage() {
   }
 
   if (firebaseUser?.email && !firebaseUser.emailVerified) {
-    return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">One last step</span><h1>Verify your email</h1><p>Firebase needs to confirm your email before your profile and order history can be opened.</p>{error && <p className="account-alert account-error" role="alert">{error}</p>}{message && <p className="account-alert" role="status">{message}</p>}<button className="button-dark full-width" type="button" disabled={saving} onClick={() => void sendEmailVerification()}>{saving ? 'Sending…' : 'Resend verification email'}</button><button className="verification-back" type="button" onClick={() => void signOutFirebase()}>Sign out</button></section></main></>
+    return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">Email confirmation</span><h1>Check your inbox</h1><p>We sent a confirmation link to <strong>{firebaseUser.email}</strong>. Confirm your address, then return to ORO; your account opens once Firebase verifies it.</p><p className="detail-note">Firebase creates the sign-in record when you submit, but your ORO profile and order history stay locked until confirmation. If the email link does not return here automatically, use the check button below. On another device, sign in after confirming.</p>{error && <p className="account-alert account-error" role="alert">{error}</p>}{message && <p className="account-alert" role="status">{message}</p>}<button className="button-dark full-width" type="button" disabled={saving} onClick={() => void checkEmailVerification()}>{saving ? 'Checking…' : "I've confirmed — open my account"}</button><button className="verification-back" type="button" disabled={saving} onClick={() => void sendEmailVerification()}>{saving ? 'Please wait…' : 'Resend confirmation email'}</button><button className="verification-back" type="button" onClick={() => void signOutFirebase()}>Sign out</button></section></main></>
   }
 
   if (firebaseUser) {

@@ -42,6 +42,18 @@ export async function getFirebaseAuth(): Promise<any> {
   return loading
 }
 
+export async function sendFirebaseVerificationEmail(user: any): Promise<boolean> {
+  try {
+    await user.sendEmailVerification({ url: `${window.location.origin}/account?emailVerified=1` })
+    return true
+  } catch (cause) {
+    const code = (cause as { code?: string } | null)?.code
+    if (code !== 'auth/unauthorized-continue-uri' && code !== 'auth/invalid-continue-uri') throw cause
+    await user.sendEmailVerification()
+    return false
+  }
+}
+
 export function getFirebaseEmailErrorMessage(cause: unknown, action: 'verification' | 'reset') {
   const error = cause as { code?: string; message?: string } | null
   const label = action === 'verification' ? 'verification' : 'password reset'
