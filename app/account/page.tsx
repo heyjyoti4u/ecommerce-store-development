@@ -1,16 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LogOut, Package, UserRound } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import SignupPage from './signup/page'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
-import { getAuthCallbackUrl } from '@/lib/supabase/auth-redirect'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 import { formatPrice } from '@/lib/store-products'
 
-type Profile = { id: string; user_id: string; email: string; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
+type Profile = { id: string; user_id: string | null; firebase_uid: string; email: string | null; full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
 type OrderEvent = { id: number; old_status: string | null; new_status: string; note: string | null; created_at: string }
 type Order = { id: string; order_number: string; total: number; status: string; payment_status: string; payment_method: string; tracking_number: string | null; courier_partner: string | null; cod_confirmed_at: string | null; created_at: string; order_items: { product_name: string; unit_price: number; size: string; color: string; quantity: number; line_total: number }[]; status_history: OrderEvent[] }
 
@@ -39,217 +38,115 @@ const orderStatusLabels: Record<string, string> = {
 
 export default function AccountPage() {
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
-  const [firebaseUser, setFirebaseUser] = useState<{ displayName: string | null; email: string | null; phoneNumber: string | null } | null>(null)
   const [firebaseAuthReady, setFirebaseAuthReady] = useState(false)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [form, setForm] = useState(blank)
   const [orders, setOrders] = useState<Order[]>([])
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
-  const [awaitingVerification, setAwaitingVerification] = useState(false)
-  const [pendingEmail, setPendingEmail] = useState('')
-  const [resendWait, setResendWait] = useState(0)
-  const [signInEmail, setSignInEmail] = useState('')
-  const [signUpEmail, setSignUpEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(true)
   const [saving, setSaving] = useState(false)
   const [isEditingProfile, setIsEditingProfile] = useState(false)
   const [cancellingOrder, setCancellingOrder] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const loadRequest = useRef(0)
 
-  async function loadAccount() {
-    const supabase = getSupabaseBrowserClient()
-    const { data: { user: current } } = await supabase.auth.getUser()
-    if (!current) { setUser(null); setProfile(null); setOrders([]); setBusy(false); return }
-    setUser({ id: current.id, email: current.email ?? '' })
-    const metadataName = typeof current.user_metadata?.full_name === 'string' ? current.user_metadata.full_name : ''
-    const { error: profileCreateError } = await supabase.from('customer_profiles').upsert({
-      user_id: current.id,
-      email: (current.email ?? '').toLowerCase(),
-      full_name: metadataName || (current.email ?? '').split('@')[0],
-      phone: '',
-      address: '',
-      city: '',
-      state: '',
-      postal_code: '',
-    }, { onConflict: 'user_id', ignoreDuplicates: true })
-    const { data: profileRow, error: profileError } = await supabase.from('customer_profiles').select('id,user_id,email,full_name,phone,address,city,state,postal_code,avatar_url').eq('user_id', current.id).maybeSingle()
-    const { data: orderRows, error: orderError } = profileRow
-      ? await supabase.from('orders').select('id,order_number,total,status,payment_status,payment_method,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)').eq('customer_id', profileRow.id).order('created_at', { ascending: false })
-      : { data: [], error: null }
-    const orderIds = (orderRows ?? []).map((order) => order.id)
-    const { data: historyRows, error: historyError } = orderIds.length
-      ? await supabase.from('order_status_history').select('id,order_id,old_status,new_status,note,created_at').in('order_id', orderIds).order('created_at', { ascending: true })
-      : { data: [], error: null }
-    if (profileCreateError) setError(profileCreateError.message)
-    if (profileError) setError(profileError.message)
-    if (orderError) setError(orderError.message)
-    if (historyError) setError(historyError.message)
-    if (profileRow) {
-      setProfile(profileRow as Profile)
-      setForm({ full_name: profileRow.full_name ?? metadataName, phone: profileRow.phone ?? '', address: profileRow.address ?? '', city: profileRow.city ?? '', state: profileRow.state ?? '', postal_code: profileRow.postal_code ?? '' })
+  async function loadAccount(current: any | null) {
+    const requestId = ++loadRequest.current
+    if (!current) {
+      setUser(null)
+      setProfile(null)
+      setForm(blank)
+      setOrders([])
+      setBusy(false)
+      return
     }
-    const historyByOrder = new Map<string, OrderEvent[]>()
-    for (const event of historyRows ?? []) historyByOrder.set(event.order_id, [...(historyByOrder.get(event.order_id) ?? []), event])
-    setOrders(((orderRows ?? []) as unknown as Order[]).map((order) => ({ ...order, status_history: historyByOrder.get(order.id) ?? [] })))
-    setBusy(false)
-  }
 
-  useEffect(() => {
-    if (resendWait <= 0) return
-    const timer = window.setTimeout(() => setResendWait((seconds) => Math.max(0, seconds - 1)), 1000)
-    return () => window.clearTimeout(timer)
-  }, [resendWait])
+    setBusy(true)
+    setError('')
+    setProfile(null)
+    setOrders([])
+    setForm(blank)
+    setUser({ id: current.uid, email: current.email ?? '' })
+
+    try {
+      const token = await current.getIdToken()
+      const response = await fetch('/api/account/data', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'Could not load your account.')
+      if (requestId !== loadRequest.current) return
+
+      const profileRow = result.profile as Profile
+      setProfile(profileRow)
+      setForm({
+        full_name: profileRow.full_name ?? '',
+        phone: profileRow.phone ?? '',
+        address: profileRow.address ?? '',
+        city: profileRow.city ?? '',
+        state: profileRow.state ?? '',
+        postal_code: profileRow.postal_code ?? '',
+      })
+      setOrders((result.orders ?? []) as Order[])
+    } catch (cause) {
+      if (requestId === loadRequest.current) {
+        setError(cause instanceof Error ? cause.message : 'Could not load your account.')
+      }
+    } finally {
+      if (requestId === loadRequest.current) setBusy(false)
+    }
+  }
 
   useEffect(() => {
     let active = true
     let unsubscribe = () => {}
+
     getFirebaseAuth()
       .then((auth) => {
-        const stopListening = auth.onAuthStateChanged((current: { displayName?: string | null; email?: string | null; phoneNumber?: string | null } | null) => {
+        const stopListening = auth.onAuthStateChanged((current: any | null) => {
           if (!active) return
-          setFirebaseUser(current ? {
-            displayName: current.displayName ?? null,
-            email: current.email ?? null,
-            phoneNumber: current.phoneNumber ?? null,
-          } : null)
           setFirebaseAuthReady(true)
+          void loadAccount(current)
         })
         if (active) unsubscribe = stopListening
         else stopListening()
       })
-      .catch(() => { if (active) setFirebaseAuthReady(true) })
-    return () => { active = false; unsubscribe() }
-  }, [])
-
-  useEffect(() => {
-    let alive = true
-    let unsubscribe = () => {}
-    try {
-      const supabase = getSupabaseBrowserClient()
-      supabase.auth.getSession().then(({ data }) => {
-        if (alive) {
-          if (data.session) void loadAccount()
-          else setBusy(false)
+      .catch(() => {
+        if (active) {
+          setFirebaseAuthReady(true)
+          setBusy(false)
+          setError('Firebase Authentication could not be initialized. Please try again.')
         }
-      }).catch((cause) => { if (alive) { setError(cause instanceof Error ? cause.message : 'Could not load account.'); setBusy(false) } })
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (!alive) return
-        if (session) { setBusy(true); window.setTimeout(() => { if (alive) void loadAccount() }, 0) }
-        else { setUser(null); setProfile(null); setOrders([]); setBusy(false) }
       })
-      unsubscribe = () => listener.subscription.unsubscribe()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Supabase is not configured for customer accounts.')
-      setBusy(false)
+
+    return () => {
+      active = false
+      loadRequest.current += 1
+      unsubscribe()
     }
-    return () => { alive = false; unsubscribe() }
   }, [])
 
-  // Realtime updates are preferred; polling is a fallback when Realtime is not enabled.
   useEffect(() => {
     if (!profile?.id || !user) return
     const supabase = getSupabaseBrowserClient()
+    const refreshAccount = () => {
+      void getFirebaseAuth().then((auth) => loadAccount(auth.currentUser))
+    }
     const channel = supabase
       .channel(`customer-orders-${profile.id}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `customer_id=eq.${profile.id}` }, () => { void loadAccount() })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `customer_id=eq.${profile.id}` }, refreshAccount)
       .subscribe()
-    const refresh = window.setInterval(() => { void loadAccount() }, 15000)
+    const refresh = window.setInterval(refreshAccount, 15000)
     return () => { window.clearInterval(refresh); void supabase.removeChannel(channel) }
   }, [profile?.id, user?.id])
-
-  async function authenticate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(''); setMessage(''); setSaving(true)
-    const activeEmail = (mode === 'signup' ? signUpEmail : signInEmail).trim().toLowerCase()
-    try {
-      const supabase = getSupabaseBrowserClient()
-      if (mode === 'signup') {
-        const requestedNext = new URLSearchParams(window.location.search).get('next')
-        const safeNext = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/account?verified=1'
-        const emailRedirectTo = getAuthCallbackUrl(safeNext)
-        const { data, error: authError } = await supabase.auth.signUp({
-          email: activeEmail,
-          password,
-          options: { data: { full_name: form.full_name.trim() }, emailRedirectTo },
-        })
-        if (authError) throw authError
-        if (data.session) {
-          setAwaitingVerification(false)
-          const requestedNext = new URLSearchParams(window.location.search).get('next')
-          if (requestedNext?.startsWith('/') && !requestedNext.startsWith('//')) {
-            window.location.assign(requestedNext)
-            return
-          }
-          setMessage('Your account is ready.')
-          await loadAccount()
-        } else {
-          setPendingEmail(activeEmail)
-          setAwaitingVerification(true)
-          if (data.user && data.user.identities?.length === 0) {
-            const { error: resendError } = await supabase.auth.resend({
-              type: 'signup',
-              email: activeEmail,
-              options: { emailRedirectTo },
-            })
-            if (resendError) throw resendError
-            setResendWait(60)
-            setMessage('This email already has an unverified account. We have sent a fresh verification link. Check your inbox and spam folder.')
-          } else {
-            setResendWait(60)
-            setMessage('Check your inbox and spam folder for the verification link. You can request another link after the short resend cooldown.')
-          }
-        }
-      } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({ email: activeEmail, password })
-        if (authError) {
-          if (authError.message.toLowerCase().includes('email not confirmed')) {
-            setPendingEmail(activeEmail)
-            setAwaitingVerification(true)
-            return
-          }
-          if (authError.message.toLowerCase().includes('invalid login credentials')) {
-            throw new Error('Invalid email or password.')
-          }
-          throw authError
-        }
-        setAwaitingVerification(false)
-        const requestedNext = new URLSearchParams(window.location.search).get('next')
-        if (requestedNext?.startsWith('/') && !requestedNext.startsWith('//')) {
-          window.location.assign(requestedNext)
-          return
-        }
-        await loadAccount()
-      }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Authentication failed.') }
-    finally { setSaving(false) }
-  }
-
-  async function resendVerification() {
-    if (!pendingEmail || resendWait > 0 || saving) return
-    setSaving(true); setError(''); setMessage('')
-    try {
-      const requestedNext = new URLSearchParams(window.location.search).get('next')
-      const safeNext = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/account?verified=1'
-      const { error: resendError } = await getSupabaseBrowserClient().auth.resend({
-        type: 'signup',
-        email: pendingEmail,
-        options: { emailRedirectTo: getAuthCallbackUrl(safeNext) },
-      })
-      if (resendError) throw resendError
-      setResendWait(60)
-      setMessage('A new verification email has been sent. Please check your inbox and spam folder. You can resend again after 60 seconds.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not resend verification email.')
-    } finally { setSaving(false) }
-  }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!user) return
     setSaving(true); setError(''); setMessage('')
     try {
       const supabase = getSupabaseBrowserClient()
-      const { data, error: saveError } = await supabase.from('customer_profiles').upsert({ user_id: user.id, email: user.email.toLowerCase(), ...form, updated_at: new Date().toISOString() }, { onConflict: 'user_id' }).select('*').single()
+      const { data, error: saveError } = await supabase.from('customer_profiles').update({ ...form, updated_at: new Date().toISOString() }).eq('firebase_uid', user.id).select('id,user_id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
       if (saveError) throw saveError
       setProfile(data as Profile); setIsEditingProfile(false); setMessage('Profile saved successfully.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not save profile.') }
@@ -268,7 +165,7 @@ export default function AccountPage() {
       const { error: uploadError } = await supabase.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type })
       if (uploadError) throw uploadError
       const { data } = supabase.storage.from('avatars').getPublicUrl(path)
-      const { data: saved, error: saveError } = await supabase.from('customer_profiles').update({ avatar_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('user_id', user.id).select('*').single()
+      const { data: saved, error: saveError } = await supabase.from('customer_profiles').update({ avatar_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('firebase_uid', user.id).select('id,user_id,firebase_uid,email,full_name,phone,address,city,state,postal_code,avatar_url').single()
       if (saveError) throw saveError
       setProfile(saved as Profile); setMessage('Profile photo updated.')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Photo upload failed.') }
@@ -279,17 +176,18 @@ export default function AccountPage() {
     if (!user || cancellingOrder || (!refreshRefund && !window.confirm('Cancel this order? If it has been paid, Razorpay will process the refund to your original payment method.'))) return
     setCancellingOrder(orderId); setError(''); setMessage('')
     try {
-      const { data: { session } } = await getSupabaseBrowserClient().auth.getSession()
-      if (!session?.access_token) throw new Error('Sign in again to cancel this order.')
+      const auth = await getFirebaseAuth()
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) throw new Error('Sign in again to cancel this order.')
       const response = await fetch('/api/orders/cancel', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ orderId, reason: 'Customer requested cancellation' }),
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error ?? 'Could not cancel this order.')
       setMessage(result.paymentStatus === 'refund_pending' ? refreshRefund ? 'Your refund is still processing with Razorpay.' : 'Order cancelled. Your refund is processing with Razorpay.' : result.paymentStatus === 'refunded' ? refreshRefund ? 'Your refund is complete.' : 'Order cancelled and refund issued through Razorpay.' : 'Order cancelled successfully.')
-      await loadAccount()
+      await loadAccount(auth.currentUser)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not cancel this order.')
     } finally {
@@ -297,44 +195,39 @@ export default function AccountPage() {
     }
   }
 
+  async function sendEmailVerification() {
+    setSaving(true); setError(''); setMessage('')
+    try {
+      const auth = await getFirebaseAuth()
+      const current = auth.currentUser
+      if (!current?.email) throw new Error('An email address is not available for this account.')
+      await current.sendEmailVerification({ url: `${window.location.origin}/account` })
+      setMessage('Verification link sent. Verify your email, then return here to load your existing account and orders.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not send the verification email.')
+    } finally { setSaving(false) }
+  }
+
   async function signOut() {
-    await getSupabaseBrowserClient().auth.signOut()
+    const auth = await getFirebaseAuth()
+    await auth.signOut()
     setMessage('You have signed out.')
   }
 
-  async function signOutFirebase() {
-    await (await getFirebaseAuth()).signOut()
-    setFirebaseUser(null)
-  }
-
-  if (!busy && !user) {
-    if (!firebaseAuthReady) return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
-    if (firebaseUser) return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">Your ORO account</span><h1>You&apos;re signed in.</h1><p>{firebaseUser.displayName || 'Your account'}{firebaseUser.email ? ` · ${firebaseUser.email}` : ''}{firebaseUser.phoneNumber ? ` · ${firebaseUser.phoneNumber}` : ''}</p><button className="button-dark full-width" type="button" onClick={() => void signOutFirebase()}>Sign out</button></section></main></>
-    return <SignupPage />
-  }
+  if (!firebaseAuthReady) return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
+  if (!user) return <SignupPage />
 
   return <><StoreHeader /><main className="store-page account-page">
     <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>
     <div className="store-page-heading"><span className="section-kicker">Your ORO account</span><h1 className="section-title">A little more you.</h1><p className="section-intro">Your details, delivery address and every order in one place.</p></div>
     {error && <p className="account-alert account-error" role="alert">{error}</p>}
     {message && <p className="account-alert" role="status">{message}</p>}
-    {busy ? <p>Loading your account…</p> : !user ? awaitingVerification ? <section className="account-auth account-verification">
-      <div className="verification-mark"><Package size={25} /></div>
-      <span className="section-kicker">One last step</span>
-      <h2>Waiting for email verification.</h2>
-      <p>We sent a confirmation link to <strong>{pendingEmail}</strong>. Open that email and click the link to activate your ORO account. This page will not show your profile until your email is verified.</p>
-      <button className="button-dark full-width" type="button" disabled={saving || resendWait > 0} onClick={() => void resendVerification()}>{saving ? 'Sending…' : resendWait > 0 ? `Resend verification email (${resendWait}s)` : 'Resend verification email'}</button>
-      <button className="verification-back" type="button" onClick={() => { setAwaitingVerification(false); setMode('signin'); setMessage(''); setError('') }}>Back to sign in</button>
-    </section> : <section className="account-auth">
-      <div className="account-auth-tabs"><button className={mode === 'signin' ? 'active' : ''} onClick={() => { setMode('signin'); setPassword(''); setError(''); setMessage('') }} type="button">Sign in</button><button className={mode === 'signup' ? 'active' : ''} onClick={() => { setMode('signup'); setPassword(''); setError(''); setMessage('') }} type="button">Create account</button></div>
-      <form className="account-form" onSubmit={authenticate}>
-        {mode === 'signup' && <label className="form-field">Full name<input required autoComplete="name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} /></label>}
-        <label className="form-field">Email address<input type="email" required autoComplete={mode === 'signup' ? 'section-signup email' : 'section-signin email'} value={mode === 'signup' ? signUpEmail : signInEmail} onChange={(e) => mode === 'signup' ? setSignUpEmail(e.target.value) : setSignInEmail(e.target.value)} /></label>
-        <label className="form-field">Password<input type="password" required minLength={mode === 'signup' ? 8 : 1} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-        <button className="button-dark full-width" disabled={saving}>{saving ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}</button>
-        {mode === 'signin' && <Link className="account-forgot-link" href="/account/forgot-password">Forgot your password?</Link>}
-      </form>
-      <p className="detail-note">Passwords are securely managed by Supabase Authentication. {mode === 'signup' ? 'Use at least 8 characters. Email verification is required for new accounts.' : 'Email verification is required for new accounts.'}</p>
+    {busy ? <p>Loading your account…</p> : !profile ? <section className="account-auth account-verification">
+      <span className="section-kicker">Your ORO account</span>
+      <h2>We couldn&apos;t load your customer profile yet.</h2>
+      <p>If this is an existing email account, verify your email so we can safely match it to your saved delivery details and order history.</p>
+      {error.toLowerCase().includes('verify') && user.email && <button className="button-dark full-width" type="button" disabled={saving} onClick={() => void sendEmailVerification()}>{saving ? 'Sending…' : 'Send verification email'}</button>}
+      <button className="verification-back" type="button" onClick={() => void signOut()}>Sign out</button>
     </section> : <div className="account-layout">
       <section className="account-profile">
         <div className="account-profile-heading">

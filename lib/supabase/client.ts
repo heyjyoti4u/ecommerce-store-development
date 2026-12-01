@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { getFirebaseAuth } from '@/lib/firebase/client'
 
 let browserClient: SupabaseClient | null = null
 
@@ -16,10 +17,18 @@ export function getSupabaseBrowserClient() {
 
   if (!url || !key) {
     throw new Error(
-      'Supabase authentication is unavailable in this environment because its public project URL and anon/publishable key are missing. Make sure the Supabase integration variables are available to this deployment.'
+      'Supabase database access is unavailable because its public project URL and anon/publishable key are missing.'
     )
   }
 
-  if (!browserClient) browserClient = createClient(url, key)
+  if (!browserClient) {
+    browserClient = createClient(url, key, {
+      accessToken: async () => {
+        const auth = await getFirebaseAuth()
+        const user = auth.currentUser
+        return user ? user.getIdToken() : null
+      },
+    })
+  }
   return browserClient
 }

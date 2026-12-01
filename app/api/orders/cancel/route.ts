@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@supabase/supabase-js'
-import { razorpayRequest, getSupabaseAnonKey, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
+import { razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
 
 export const runtime = 'nodejs'
 
 export async function POST(request: Request) {
   const authorization = request.headers.get('authorization')
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in to cancel an order.' }, { status: 401 })
+  let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
+  try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
+  catch { return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 }) }
   let body: { orderId?: unknown; reason?: unknown }
   try { body = await request.json() as { orderId?: unknown; reason?: unknown } }
   catch { return NextResponse.json({ error: 'Invalid cancellation request.' }, { status: 400 }) }
@@ -14,17 +17,11 @@ export async function POST(request: Request) {
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : 'Customer requested cancellation'
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) return NextResponse.json({ error: 'Invalid order reference.' }, { status: 400 })
 
-  const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  const anonKey = getSupabaseAnonKey()
-  if (!url || !anonKey) return NextResponse.json({ error: 'Supabase is not configured.' }, { status: 503 })
-  const account = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: authorization } } })
-  const { data: authData, error: authError } = await account.auth.getUser(authorization.slice(7))
-  if (authError || !authData.user) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 })
-
   try {
     const service = getSupabaseServiceClient()
-    const { data: profile } = await service.from('customer_profiles').select('id').eq('user_id', authData.user.id).maybeSingle()
-    if (!profile) return NextResponse.json({ error: 'Customer profile not found.' }, { status: 404 })
+    const { data: profile, error: profileError } = await service.from('customer_profiles')
+      .select('id,user_id').eq('firebase_uid', firebaseUser.uid).maybeSingle()
+    if (profileError || !profile?.user_id) return NextResponse.json({ error: 'Customer profile not found.' }, { status: 404 })
     const { data: order, error: orderError } = await service.from('orders')
       .select('id,order_number,status,payment_status,payment_method,razorpay_order_id,razorpay_payment_id,refund_id,total')
       .eq('id', orderId).eq('customer_id', profile.id).maybeSingle()
@@ -46,7 +43,7 @@ export async function POST(request: Request) {
           .eq('razorpay_order_id', order.razorpay_order_id).maybeSingle()
         if (!attempt) return NextResponse.json({ error: 'Payment reference is missing. Please contact support.' }, { status: 409 })
         const { error: confirmError } = await service.rpc('confirm_account_payment', {
-          p_user_id: authData.user.id, p_order_id: order.id, p_attempt_id: attempt.id,
+          p_user_id: profile.user_id, p_order_id: order.id, p_attempt_id: attempt.id,
           p_session_id: order.razorpay_order_id, p_payment_intent_id: captured.id,
         })
         if (confirmError) throw confirmError
@@ -69,7 +66,7 @@ export async function POST(request: Request) {
     }
 
     const { data, error } = await service.rpc('cancel_account_order', {
-      p_user_id: authData.user.id, p_order_id: order.id, p_reason: reason,
+      p_user_id: profile.user_id, p_order_id: order.id, p_reason: reason,
       p_refund_id: refundId, p_refund_status: refundStatus,
     })
     if (error || !data) {
