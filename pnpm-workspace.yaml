@@ -7,3 +7,5 @@ minimumReleaseAgeExclude:
 allowBuilds:
   '@firebase/util': true
   protobufjs: true
+  esbuild: true
+  workerd: true
