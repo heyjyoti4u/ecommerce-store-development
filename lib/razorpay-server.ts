@@ -31,7 +31,7 @@ export async function razorpayRequest<T>(path: string, init?: RequestInit): Prom
 
 export function getSupabaseServiceClient() {
   const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  const serviceKey = process.env.ECOMMERCE_STORE_SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
+  const serviceKey = process.env.ECOMMERCE_STORE_SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY
   if (!url || !serviceKey) throw new Error('Supabase order processing is not configured for this deployment.')
   supabaseService ??= createClient<any>(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
   return supabaseService
