@@ -27,7 +27,7 @@ export async function getCatalog(): Promise<Product[]> {
     db.from('product_inventory').select('product_id,size,color,stock_on_hand'),
   ])
   if (error) throw new Error('Could not load products: '+error.message)
-  if (inventoryError && inventoryError.code !== '42P01') throw new Error('Could not load inventory: '+inventoryError.message)
+if (inventoryError && !['42P01', 'PGRST205'].includes(inventoryError.code)) throw new Error('Could not load inventory: '+inventoryError.message)
   const stock = new Map<string,number>()
   for (const row of inventory ?? []) stock.set(row.product_id+'||'+row.size+'||'+row.color,Number(row.stock_on_hand))
   return (data??[]).map((row:any)=>({
