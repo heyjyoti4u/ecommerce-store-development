@@ -5,7 +5,7 @@ import { CartProvider } from '@/components/storefront/cart-store'
 
 export const metadata: Metadata = {
   title: 'ORO — Everyday clothes & considered accessories',
-  description: 'Shop thoughtfully made clothes, bags and accessories from ORO. Everyday pieces, shipped across India with prices in INR.',
+  description: 'Shop thoughtfully made clothes, bags and accessories from ORO. Enjoy free shipping on orders of ₹699+ and choose a complimentary gift at ₹999+.',
   applicationName: 'ORO',
   appleWebApp: {
     capable: true,
@@ -28,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en-IN">
+    <html lang="en-IN" className="bg-background">
       <body className="antialiased">
         <CartProvider>{children}</CartProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}

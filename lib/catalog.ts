@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Product } from '@/lib/store-products'
+import { freeGiftIds } from '@/lib/promotions'
 
 function getServerSupabase() {
   const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL
@@ -33,7 +34,7 @@ export async function getCatalog(): Promise<Product[]> {
   if (inventoryError) console.error(`CATALOG inventory error: ${inventoryError.code} ${inventoryError.message}`)
   const stock = new Map<string,number>()
   for (const row of inventory ?? []) stock.set(row.product_id+'||'+row.size+'||'+row.color,Number(row.stock_on_hand))
-  return (data??[]).map((row:any)=>({
+  return (data??[]).filter((row:any)=>!freeGiftIds.has(row.id)).map((row:any)=>({
     id:row.id,name:row.name,category:row.category,price:Number(row.price),oldPrice:row.old_price?Number(row.old_price):undefined,
     image:row.image,hoverImage:undefined,variantImages:row.variant_images??undefined,alt:row.alt,description:row.description,
     sizes:toOptions(row.sizes),colors:toOptions(row.colors),badge:row.badge??undefined,

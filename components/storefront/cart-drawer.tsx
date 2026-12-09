@@ -6,10 +6,12 @@ import { Minus, Plus, ShoppingBag, X } from 'lucide-react'
 import { cartKey, useCart } from '@/components/storefront/cart-store'
 import { formatPrice, getProductImages } from '@/lib/store-products'
 import { getVariantStock } from '@/components/storefront/stock'
+import CartRewards from '@/components/storefront/cart-rewards'
+import { FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
 
 export default function CartDrawer() {
-  const { items, count, subtotal, drawerOpen, closeDrawer, setQuantity, remove } = useCart()
-  const shipping = subtotal >= 3000 || subtotal === 0 ? 0 : 150
+  const { items, count, subtotal, drawerOpen, closeDrawer, setQuantity, remove, selectedGift } = useCart()
+  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : FREE_SHIPPING_FEE
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -61,10 +63,12 @@ export default function CartDrawer() {
                   <span className="cart-line-price">{formatPrice(item.product.price * item.quantity)}</span>
                 </article>
               ))}
+              <CartRewards compact />
             </div>
             <div className="cart-summary">
               <div className="cart-subtotal"><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div>
-              <p className="cart-shipping">{shipping === 0 ? 'Complimentary shipping included.' : `Shipping ${formatPrice(shipping)} · Complimentary over ₹3,000`}</p>
+              {selectedGift && <p className="cart-gift-summary"><span>{selectedGift.name}</span><strong>FREE</strong></p>}
+              <p className="cart-shipping">{shipping === 0 ? 'Complimentary shipping included.' : `Shipping ${formatPrice(shipping)} · Free over ${formatPrice(FREE_SHIPPING_THRESHOLD)}`}</p>
               <Link className="button-dark full-width" href="/checkout" onClick={closeDrawer}>Continue to checkout</Link>
               <Link className="cart-drawer-view-bag" href="/cart" onClick={closeDrawer}>View bag</Link>
             </div>

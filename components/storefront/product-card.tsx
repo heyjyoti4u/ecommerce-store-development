@@ -7,6 +7,7 @@ import type { Product } from '@/lib/store-products'
 import { formatPrice, getProductImages } from '@/lib/store-products'
 import ProductQuickView from '@/components/storefront/product-quick-view'
 import WishlistButton from '@/components/storefront/wishlist-button'
+import { discountPercent } from '@/lib/promotions'
 
 const colorSwatches: Record<string, string> = {
   oat: '#d8c9ad', ink: '#252722', cognac: '#9b6647', black: '#252722', cloud: '#faf9f4',
@@ -18,12 +19,13 @@ export default function ProductCard({ product, onWishlistRemoved }: { product: P
   const [color, setColor] = useState(product.colors[0] ?? 'Natural')
   const [quickView, setQuickView] = useState(false)
   const images = getProductImages(product, color)
+  const salePercent = discountPercent(product.price, product.oldPrice)
 
   return <>
     <article className="product-card">
       <div className="product-photo-wrap">
         <Link className="product-photo" href={`/products/${product.id}`} prefetch aria-label={`View ${product.name} in ${color}`}>
-          {product.badge && <span className="product-badge">{product.badge}</span>}
+          {salePercent > 0 ? <span className="product-badge sale-badge">SALE · {salePercent}% OFF</span> : product.badge && <span className="product-badge">{product.badge}</span>}
           <img className="product-image-primary" src={images[0] ?? product.image} alt={`${product.name} in ${color}`} loading="lazy" decoding="async" />
         </Link>
         <WishlistButton productId={product.id} className="product-wishlist" onRemoved={onWishlistRemoved} />
@@ -34,7 +36,7 @@ export default function ProductCard({ product, onWishlistRemoved }: { product: P
           <div className="product-name">{product.name}</div>
           <div className="product-category">{product.category}</div>
         </Link>
-        <div className="price">{formatPrice(product.price)}{product.oldPrice && <span className="old-price">{formatPrice(product.oldPrice)}</span>}</div>
+        <div className={`price ${salePercent > 0 ? 'price-on-sale' : ''}`}>{formatPrice(product.price)}{product.oldPrice && <span className="old-price">{formatPrice(product.oldPrice)}</span>}</div>
       </div>
       <div className="product-card-actions">
         <div className="collection-swatches" role="group" aria-label={`Choose a colour for ${product.name}`}>

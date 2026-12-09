@@ -1609,3 +1609,76 @@ a { color: inherit; text-decoration: none; }
 .account-tracking-dot { width:12px; height:12px; border:2px solid #c9c9bf; border-radius:50%; background:#f7f6f1; }
 .account-tracking-steps li.complete .account-tracking-dot { border-color:#29382f; background:#29382f; box-shadow:inset 0 0 0 2px #f7f6f1; }
 .account-order-cancelled-state { margin:14px 0; color:#8b3f32; font-size:11px; }
+
+.sale-badge { background:#a44339; color:#fffefa; }
+.home-sale-callout { display:flex; align-items:center; justify-content:space-between; gap:24px; max-width:1240px; margin:0 auto; padding:24px 5vw; border-top:1px solid var(--border); border-bottom:1px solid var(--border); background:#f7f6f1; }
+.home-sale-callout h2 { margin:7px 0 5px; color:#29382f; font:400 24px 'Playfair Display',Georgia,serif; }
+.home-sale-callout p { margin:0; color:#77786f; font-size:10px; line-height:1.5; }
+.sale-callout-link { display:inline-flex; flex:none; align-items:center; gap:8px; padding:12px 14px; background:#a44339; color:#fffefa; font-size:10px; text-decoration:none; }
+@media (max-width:620px) {
+  .home-sale-callout { align-items:flex-start; flex-direction:column; gap:16px; padding:22px 6vw; }
+  .home-sale-callout h2 { font-size:21px; }
+}
+.price-on-sale { color:#a44339; }
+.sale-page { padding-bottom:84px; }
+.sale-hero { padding:44px 0 34px; margin-bottom:30px; border-bottom:1px solid var(--border); }
+.sale-hero-label { display:inline-block; padding:6px 9px; background:#a44339; color:#fffefa; font-size:9px; letter-spacing:.14em; text-transform:uppercase; }
+.sale-hero .section-title { margin:14px 0 8px; }
+.sale-hero .section-intro { max-width:540px; }
+.sale-hero-perks { display:flex; flex-wrap:wrap; gap:9px 22px; margin-top:18px; color:#29382f; font-size:10px; }
+.sale-hero-perks span + span { padding-left:22px; border-left:1px solid var(--border); }
+.detail-discount-label { display:inline-flex; margin-left:10px; padding:5px 7px; background:#a44339; color:#fffefa; font:500 9px 'DM Sans',Arial,sans-serif; letter-spacing:.08em; vertical-align:middle; }
+.detail-sale-note { margin:0 0 15px; color:#a44339; font-size:10px; letter-spacing:.08em; }
+.detail-offers { margin:20px 0 8px; padding:16px; border:1px solid var(--border); background:#f7f6f1; }
+.detail-offer-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#29382f; font-size:10px; }
+.detail-offer-heading .section-kicker { margin:0; }
+.detail-offers > p { margin:8px 0 12px; color:#73766d; font-size:10px; line-height:1.6; }
+.detail-gift-preview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.detail-gift-preview-item { display:flex; align-items:center; gap:9px; min-width:0; padding:7px; background:#fffefa; color:#343831; font-size:9px; line-height:1.35; }
+.detail-gift-preview-item img { width:42px; height:42px; flex:none; object-fit:cover; }
+.cart-rewards { margin-top:20px; padding:16px; border:1px solid var(--border); background:#f7f6f1; }
+.reward-progress-list { display:grid; gap:13px; }
+.reward-progress-copy { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:6px; font-size:9px; }
+.reward-progress-copy strong { color:#29382f; font-weight:500; }
+.reward-progress-copy span { color:#77786f; text-align:right; }
+.reward-progress-track { height:3px; overflow:hidden; background:#deded5; }
+.reward-progress-track span { display:block; height:100%; background:#53664f; transition:width .25s ease; }
+.gift-selector-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:19px 0 10px; }
+.gift-selector-heading .section-kicker { display:block; margin:0 0 3px; }
+.gift-selector-heading h3 { margin:0; color:#29382f; font:400 18px 'Playfair Display',Georgia,serif; }
+.gift-selected-label { display:inline-flex; align-items:center; gap:4px; color:#365b40; font-size:9px; }
+.gift-choice-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.gift-choice { min-width:0; padding:6px; border:1px solid transparent; background:#fffefa; color:#343831; text-align:left; cursor:pointer; }
+.gift-choice.is-selected { border-color:#53664f; }
+.gift-choice.is-locked { cursor:not-allowed; }
+.gift-choice-image { position:relative; display:block; aspect-ratio:1; overflow:hidden; background:#eeece5; }
+.gift-choice-image > img { display:block; width:100%; height:100%; object-fit:cover; }
+.gift-lock,.gift-check { position:absolute; right:5px; top:5px; display:grid; place-items:center; width:21px; height:21px; border-radius:50%; background:#fffefa; color:#29382f; }
+.gift-choice-name { display:block; min-height:28px; margin-top:6px; font-size:8px; line-height:1.35; }
+.gift-choice-price { display:block; margin-top:3px; color:#a44339; font-size:8px; font-weight:600; letter-spacing:.08em; }
+.gift-threshold-note,.gift-selection-note,.rewards-fine-print { margin:10px 0 0; color:#77786f; font-size:9px; line-height:1.5; }
+.gift-selection-note { color:#365b40; }
+.cart-rewards-compact { margin-top:14px; padding:13px; }
+.cart-rewards-compact .gift-choice-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.cart-rewards-compact .gift-choice { padding:5px; }
+.cart-rewards-compact .gift-choice-name { font-size:8px; }
+.cart-gift-summary { display:flex; justify-content:space-between; gap:12px; margin:8px 0; color:#365b40; font-size:10px; }
+.cart-gift-summary strong { font-size:9px; }
+@media (max-width:900px) {
+  .gift-choice-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:620px) {
+  .sale-hero { padding:30px 0 24px; margin-bottom:22px; }
+  .sale-hero-perks { gap:8px 12px; font-size:9px; }
+  .sale-hero-perks span + span { padding-left:12px; }
+  .detail-offers { padding:13px; }
+  .detail-offer-heading { align-items:flex-start; flex-direction:column; gap:5px; }
+  .detail-gift-preview-item { gap:7px; padding:5px; font-size:8px; }
+  .detail-gift-preview-item img { width:36px; height:36px; }
+  .cart-rewards { padding:13px; }
+  .cart-rewards-compact { padding:11px; }
+  .reward-progress-copy { font-size:8px; }
+  .gift-selector-heading h3 { font-size:16px; }
+  .gift-choice-name { font-size:8px; }
+  .detail-discount-label { margin-left:6px; font-size:8px; }
+}
