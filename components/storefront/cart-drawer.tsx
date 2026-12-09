@@ -65,7 +65,7 @@ export default function CartDrawer() {
                     {getVariantStock(item.product, item.size, item.color) === 0 && <small className="cell-sub" role="status">Out of stock — remove this item to continue</small>}
                     <div className="cart-line-actions">
                       <button className="remove-link" type="button" onClick={() => remove(cartKey(item))}>Remove</button>
-                      <WishlistButton productId={item.product.id} className="cart-line-wishlist">Wishlist</WishlistButton>
+                      <WishlistButton productId={item.product.id} className="cart-line-wishlist" showLabel />
                     </div>
                   </div>
                   <span className="cart-line-price">{formatPrice(item.product.price * item.quantity)}</span>
