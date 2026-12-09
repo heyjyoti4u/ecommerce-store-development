@@ -1656,6 +1656,36 @@ a { color: inherit; text-decoration: none; }
 .gift-lock,.gift-check { position:absolute; right:5px; top:5px; display:grid; place-items:center; width:21px; height:21px; border-radius:50%; background:#fffefa; color:#29382f; }
 .gift-choice-name { display:block; min-height:28px; margin-top:6px; font-size:8px; line-height:1.35; }
 .gift-choice-price { display:block; margin-top:3px; color:#a44339; font-size:8px; font-weight:600; letter-spacing:.08em; }
+.gift-unlock-copy { margin:12px 0 0; color:#77786f; font-size:10px; line-height:1.6; }
+.gift-unlock-copy strong { color:#29382f; font-weight:600; }
+.gift-slider-wrap { display:flex; align-items:center; gap:5px; }
+.gift-slider { display:flex; gap:9px; min-width:0; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; scrollbar-width:none; flex:1; padding:2px 1px 7px; }
+.gift-slider::-webkit-scrollbar,.cart-recommendation-slider::-webkit-scrollbar { display:none; }
+.gift-slider .gift-choice { flex:0 0 116px; width:116px; scroll-snap-align:start; padding:5px; border:1px solid #eeece5; }
+.gift-slider .gift-choice.is-selected { border-color:#53664f; }
+.gift-slider .gift-choice-image { aspect-ratio:1; }
+.gift-slider .gift-choice-name { min-height:28px; font-size:9px; }
+.gift-slider .gift-choice-price { font-size:7px; letter-spacing:.07em; }
+.gift-slider-arrow,.cart-recommendation-arrows button { display:grid; place-items:center; flex:0 0 25px; width:25px; height:25px; border:1px solid #e5e3da; background:transparent; color:#29382f; }
+.gift-slider-arrow:disabled { opacity:.35; }
+.cart-line-actions { display:flex; align-items:center; gap:13px; }
+.cart-line-actions .remove-link { margin:0; }
+.cart-line-wishlist { display:inline-flex !important; align-items:center; gap:4px; width:auto !important; height:auto !important; padding:8px 0 !important; border:0 !important; background:transparent !important; color:#82847b !important; font:400 9px 'DM Sans',Arial,sans-serif !important; text-decoration:underline; text-underline-offset:2px; }
+.cart-line-wishlist svg { display:none; }
+.cart-recommendations { margin:22px -2px 2px; padding-top:17px; border-top:1px solid #e9e7df; }
+.cart-recommendations-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.cart-recommendations-heading .section-kicker { display:block; margin-bottom:3px; }
+.cart-recommendations-heading h3 { margin:0; color:#29382f; font:400 19px 'Playfair Display',Georgia,serif; }
+.cart-recommendation-arrows { display:flex; gap:5px; }
+.cart-recommendation-slider { display:flex; gap:11px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; scrollbar-width:none; padding-bottom:5px; }
+.cart-recommendation-card { flex:0 0 142px; min-width:0; scroll-snap-align:start; }
+.cart-recommendation-card > a { display:block; background:#eeece5; }
+.cart-recommendation-card img { display:block; width:100%; aspect-ratio:1 / 1.12; object-fit:cover; }
+.cart-recommendation-info { display:flex; align-items:flex-start; justify-content:space-between; gap:5px; padding-top:7px; }
+.cart-recommendation-info h4 { margin:0; color:#343831; font-size:9px; line-height:1.4; font-weight:500; }
+.cart-recommendation-info p { margin:4px 0 0; color:#77786f; font-size:9px; }
+.cart-recommendation-info button { flex:0 0 auto; padding:4px 0; border:0; background:transparent; color:#29382f; font-size:9px; text-decoration:underline; text-underline-offset:3px; }
+.cart-recommendations + .cart-summary { border-top:1px solid var(--border); }
 .gift-threshold-message { margin:0 0 10px; color:#77786f; font-size:9px; line-height:1.5; }
 .gift-threshold-message.is-unlocked { color:#365b40; }
 .gift-selection-note,.rewards-fine-print { margin:10px 0 0; color:#77786f; font-size:9px; line-height:1.5; }
