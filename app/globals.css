@@ -1747,7 +1747,7 @@ a { color: inherit; text-decoration: none; }
 .checkout-order-summary-note { margin-top:12px; color:#77786f; font-size:10px; line-height:1.65; }
 @media (max-width:900px) {
   .checkout-layout { grid-template-columns:minmax(0,1fr); gap:18px; }
-  .cart-order-summary { position:static; order:-1; }
+  .cart-order-summary { position:static; order:0; }
   .checkout-page-form { padding:23px; }
 }
 @media (max-width:620px) {
