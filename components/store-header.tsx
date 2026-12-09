@@ -7,6 +7,7 @@ import { useCart } from '@/components/storefront/cart-store'
 import CartDrawer from '@/components/storefront/cart-drawer'
 
 const productLink = '/products'
+const saleLink = '/sale'
 
 export default function StoreHeader() {
   const { count, openDrawer } = useCart()
@@ -14,7 +15,7 @@ export default function StoreHeader() {
   const [shopOpen, setShopOpen] = useState(false)
 
   return <>
-    <div className="announcement">Complimentary shipping on orders over ₹3,000 · Made for everyday</div>
+    <div className="announcement">Complimentary shipping over ₹699 · A free gift on orders over ₹999</div>
 
     <header className="site-header oro-header">
       <div className="header-main oro-header-main">
@@ -49,6 +50,7 @@ export default function StoreHeader() {
                 <Link href={productLink} prefetch>New arrivals</Link>
                 <Link href={productLink} prefetch>The little extras</Link>
                 <Link href={productLink} prefetch>Everyday edit</Link>
+                <Link href={saleLink} prefetch>Sale — all marked-down pieces</Link>
               </div>
 
               <Link className="oro-mega-feature" href={productLink} prefetch>
@@ -65,7 +67,7 @@ export default function StoreHeader() {
 
           <Link href="/about" prefetch>Our story</Link>
           <Link href={productLink} prefetch>Explore</Link>
-          <Link href={productLink} prefetch>Sale</Link>
+          <Link href={saleLink} prefetch>Sale</Link>
         </nav>
 
         <div className="header-actions">
@@ -105,7 +107,7 @@ export default function StoreHeader() {
 
               <Link className="oro-mobile-row" href="/about" prefetch onClick={() => setOpen(false)}>Our story <span>↗</span></Link>
               <Link className="oro-mobile-row" href={productLink} onClick={() => setOpen(false)}>Explore <span>↗</span></Link>
-              <Link className="oro-mobile-row" href={productLink} onClick={() => setOpen(false)}>Sale <span>↗</span></Link>
+              <Link className="oro-mobile-row" href={saleLink} onClick={() => setOpen(false)}>Sale <span>↗</span></Link>
             </div>
 
             <div className="oro-mobile-quicklinks">

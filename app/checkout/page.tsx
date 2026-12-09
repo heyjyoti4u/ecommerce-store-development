@@ -8,6 +8,8 @@ import StoreHeader from '@/components/store-header'
 import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
 import { getFirebaseAuth } from '@/lib/firebase/client'
+import CartRewards from '@/components/storefront/cart-rewards'
+import { FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
 
 declare global {
   interface Window {
@@ -26,7 +28,7 @@ type PostalLookupResponse = { Status?: string; Message?: string; PostOffice?: Ar
 
 export default function CheckoutPage() {
   const router = useRouter()
-  const { items, subtotal, clear } = useCart()
+  const { items, subtotal, clear, selectedGift } = useCart()
   const [form, setForm] = useState(emptyForm)
   const [user, setUser] = useState<any>(null)
   const [authLoading, setAuthLoading] = useState(true)
@@ -124,7 +126,7 @@ export default function CheckoutPage() {
     else pinRequestId.current += 1
   }
 
-  const shipping = subtotal >= 3000 || subtotal === 0 ? 0 : 150
+  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : FREE_SHIPPING_FEE
 
   async function releaseCancelledOrder() {
     if (!user || !cancelledOrderId || releasingCancelledOrder) return
@@ -167,7 +169,10 @@ export default function CheckoutPage() {
           customer: form,
           paymentMethod,
           idempotencyKey: idempotencyKey.current.key,
-          items: items.map(({ product, size, color, quantity }) => ({ product_id: product.id, size, color, quantity })),
+          items: [
+            ...items.map(({ product, size, color, quantity }) => ({ product_id: product.id, size, color, quantity })),
+            ...(selectedGift ? [{ product_id: selectedGift.id, size: selectedGift.sizes[0], color: selectedGift.colors[0], quantity: 1 }] : []),
+          ],
         }),
       })
       const result = await response.json()
@@ -251,7 +256,7 @@ export default function CheckoutPage() {
         <button className="button-dark full-width checkout-submit" type="submit" disabled={saving || pinStatus === 'checking' || pinStatus === 'invalid' || (form.postal.length === 6 && pinStatus !== 'valid')}>{saving ? 'Placing your order…' : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
         <p className="checkout-note">By placing your order, you agree to our terms and privacy policy.</p>
       </form>
-      <aside className="cart-order-summary"><h2>Your order · {items.reduce((total, item) => total + item.quantity, 0)} {items.reduce((total, item) => total + item.quantity, 0) === 1 ? 'piece' : 'pieces'}</h2>{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p>Secure order placement · INR ₹</p></aside>
+      <aside className="cart-order-summary"><h2>Your order · {items.reduce((total, item) => total + item.quantity, 0)} {items.reduce((total, item) => total + item.quantity, 0) === 1 ? 'piece' : 'pieces'}</h2>{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}{selectedGift && <div><span>Free gift · {selectedGift.name}</span><span>FREE</span></div>}<CartRewards compact /><div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p>Secure order placement · INR ₹</p></aside>
     </div>}
   </main></>
 }

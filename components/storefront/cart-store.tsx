@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Product } from '@/lib/store-products'
 import { getVariantStock } from '@/components/storefront/stock'
+import { FREE_GIFT_THRESHOLD, freeGifts } from '@/lib/promotions'
 
 export type CartLine = { product: Product; size: string; color: string; quantity: number }
 type CartContextValue = {
@@ -10,6 +11,8 @@ type CartContextValue = {
   count: number
   subtotal: number
   drawerOpen: boolean
+  selectedGift: Product | null
+  selectGift: (giftId: string | null) => void
   add: (product: Product, size: string, color: string, quantity?: number) => void
   setQuantity: (key: string, quantity: number) => void
   remove: (key: string) => void
@@ -20,6 +23,7 @@ type CartContextValue = {
 
 const CartContext = createContext<CartContextValue | null>(null)
 const CART_STORAGE_KEY = 'oro-cart-v1'
+const GIFT_STORAGE_KEY = 'oro-cart-gift-v1'
 export const cartKey = (line: CartLine) => `${line.product.id}:${line.size}:${line.color}`
 
 function maxAllowed(product: Product, size: string, color: string) {
@@ -39,6 +43,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([])
   const [hydrated, setHydrated] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [selectedGiftId, setSelectedGiftId] = useState<string | null>(null)
   const pendingAdds = useRef<CartLine[]>([])
 
   useEffect(() => {
@@ -66,7 +71,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch {
       try { window.localStorage.removeItem(CART_STORAGE_KEY) } catch { /* storage may be disabled */ }
     }
-    setItems(pendingAdds.current.reduce(mergeCartLine, savedItems))
+    const restoredItems = pendingAdds.current.reduce(mergeCartLine, savedItems)
+    setItems(restoredItems)
+    try {
+      const savedGiftId = window.localStorage.getItem(GIFT_STORAGE_KEY)
+      const restoredSubtotal = restoredItems.reduce((sum, line) => sum + line.product.price * line.quantity, 0)
+      if (savedGiftId && restoredSubtotal >= FREE_GIFT_THRESHOLD && freeGifts.some((gift) => gift.id === savedGiftId)) setSelectedGiftId(savedGiftId)
+    } catch { /* gift selection remains optional when browser storage is unavailable */ }
     pendingAdds.current = []
     setHydrated(true)
   }, [])
@@ -80,14 +91,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items, hydrated])
 
+  const subtotal = items.reduce((sum, line) => sum + line.product.price * line.quantity, 0)
+  const selectedGift = freeGifts.find((gift) => gift.id === selectedGiftId) ?? null
+
+  useEffect(() => {
+    if (!hydrated || subtotal >= FREE_GIFT_THRESHOLD) return
+    setSelectedGiftId(null)
+  }, [hydrated, subtotal])
+
+  useEffect(() => {
+    if (!hydrated) return
+    try {
+      if (selectedGiftId) window.localStorage.setItem(GIFT_STORAGE_KEY, selectedGiftId)
+      else window.localStorage.removeItem(GIFT_STORAGE_KEY)
+    } catch { /* gift selection remains optional when browser storage is unavailable */ }
+  }, [selectedGiftId, hydrated])
+
   const openDrawer = useCallback(() => setDrawerOpen(true), [])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
   const value = useMemo<CartContextValue>(() => ({
     items,
     count: items.reduce((sum, line) => sum + line.quantity, 0),
-    subtotal: items.reduce((sum, line) => sum + line.product.price * line.quantity, 0),
+    subtotal,
     drawerOpen,
+    selectedGift,
+    selectGift(giftId) {
+      if (!giftId) { setSelectedGiftId(null); return }
+      if (subtotal < FREE_GIFT_THRESHOLD || !freeGifts.some((gift) => gift.id === giftId)) return
+      setSelectedGiftId(giftId)
+    },
     add(product, size, color, quantity = 1) {
       const addition = { product, size, color, quantity }
       if (maxAllowed(product, size, color) === 0) { if (typeof window !== 'undefined') window.alert('This variant is currently out of stock.'); return }
@@ -106,10 +139,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }))
     },
     remove(key) { setItems((current) => current.filter((line) => cartKey(line) !== key)) },
-    clear() { setItems([]); try { window.localStorage.removeItem(CART_STORAGE_KEY) } catch { /* storage may be disabled */ } },
+    clear() {
+      setItems([])
+      setSelectedGiftId(null)
+      try { window.localStorage.removeItem(CART_STORAGE_KEY); window.localStorage.removeItem(GIFT_STORAGE_KEY) } catch { /* storage may be disabled */ }
+    },
     openDrawer,
     closeDrawer,
-  }), [items, drawerOpen, hydrated, openDrawer, closeDrawer])
+  }), [items, subtotal, selectedGift, drawerOpen, hydrated, openDrawer, closeDrawer])
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 

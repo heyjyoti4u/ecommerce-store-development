@@ -49,7 +49,7 @@ export default function ProductQuickView({ product, onClose }: { product: Produc
         <button className="button-dark full-width detail-add" type="button" disabled={!canAddToBag} onClick={() => { add(product, size, color); onClose(); openDrawer() }}>
           <ShoppingBag size={15} /> Add to bag
         </button>
-        <p className="detail-note">Free shipping over ₹3,000 · Cash on delivery available</p>
+        <p className="detail-note">Complimentary shipping at ₹699+ · Cash on delivery available</p>
       </div>
     </section>
   </div>
