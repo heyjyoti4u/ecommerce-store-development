@@ -8,7 +8,6 @@ import StoreHeader from '@/components/store-header'
 import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
 import { getFirebaseAuth } from '@/lib/firebase/client'
-import CartRewards from '@/components/storefront/cart-rewards'
 import { FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
 
 declare global {
@@ -239,11 +238,11 @@ export default function CheckoutPage() {
     }
   }
 
-  if (!items.length) return <><StoreHeader /><main className="store-page narrow-page"><div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">Your bag is empty.</h1><Link className="button-dark" href="/products">Browse products</Link></div></main></>
+  if (!items.length) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><Link className="checkout-back-link" href="/products">← Back to products</Link><div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">Your bag is empty.</h1><Link className="button-dark" href="/products">Back to products</Link></div></main></>
 
-  return <><StoreHeader /><main className="store-page narrow-page">
-    <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/cart">Your bag</Link><span>/</span> Checkout</div>
-    <div className="store-page-heading"><span className="section-kicker">Delivery · Payment · Confirmation</span><h1 className="section-title">A few details.</h1><p className="section-intro">Confirm your email and provide a reachable mobile number for delivery coordination.</p></div>
+  return <><StoreHeader /><main className="store-page narrow-page checkout-page">
+    <Link className="checkout-back-link" href="/products">← Back to products</Link>
+    <div className="store-page-heading"><span className="section-kicker">SECURE CHECKOUT</span><h1 className="section-title">A few details.</h1><p className="section-intro">Confirm your delivery details and choose how you would like to pay.</p></div>
     {authLoading ? <p className="checkout-auth-prompt" role="status">Checking your account…</p> : !user ? <section className="checkout-auth-prompt"><ShieldCheck size={22} /><h2>Sign in to continue</h2><p>Create an ORO account or sign in, confirm your email, then return here to complete your delivery details.</p><Link className="button-dark" href="/account?next=%2Fcheckout">Sign in or create account</Link></section> : <div className="checkout-layout">
       <form className="checkout-page-form" onSubmit={placeOrder}>
         <h2>Delivery address</h2>
@@ -256,7 +255,7 @@ export default function CheckoutPage() {
         <button className="button-dark full-width checkout-submit" type="submit" disabled={saving || pinStatus === 'checking' || pinStatus === 'invalid' || (form.postal.length === 6 && pinStatus !== 'valid')}>{saving ? 'Placing your order…' : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
         <p className="checkout-note">By placing your order, you agree to our terms and privacy policy.</p>
       </form>
-      <aside className="cart-order-summary"><h2>Your order · {items.reduce((total, item) => total + item.quantity, 0)} {items.reduce((total, item) => total + item.quantity, 0) === 1 ? 'piece' : 'pieces'}</h2>{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}{selectedGift && <div><span>Free gift · {selectedGift.name}</span><span>FREE</span></div>}<CartRewards compact /><div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p>Secure order placement · INR ₹</p></aside>
+      <aside className="cart-order-summary"><h2>Order summary</h2><div className="checkout-order-lines">{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{selectedGift && <div><span>Complimentary gift · {selectedGift.name}</span><span>FREE</span></div>}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p className="checkout-order-summary-note">Secure order placement · All prices in INR (₹).</p></aside>
     </div>}
   </main></>
 }
