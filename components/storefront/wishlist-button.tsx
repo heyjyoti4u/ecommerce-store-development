@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 
-export default function WishlistButton({ productId, className = '', onRemoved }: { productId: string; className?: string; onRemoved?: () => void }) {
+export default function WishlistButton({ productId, className = '', onRemoved, showLabel = false }: { productId: string; className?: string; onRemoved?: () => void; showLabel?: boolean }) {
   const router = useRouter()
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -71,6 +71,6 @@ export default function WishlistButton({ productId, className = '', onRemoved }:
   }
 
   return <button className={`oro-wishlist-button ${saved ? 'is-saved' : ''} ${className}`} type="button" onClick={() => void toggleWishlist()} disabled={busy || !ready} aria-label={saved ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={saved} title={saved ? 'Remove from wishlist' : 'Add to wishlist'}>
-    <Heart size={17} fill={saved ? 'currentColor' : 'none'} />
+    <Heart size={17} fill={saved ? 'currentColor' : 'none'} />{showLabel && <span>Wishlist</span>}
   </button>
 }
