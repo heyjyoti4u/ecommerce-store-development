@@ -2,6 +2,7 @@ import Link from 'next/link'
 import StoreHeader from '@/components/store-header'
 import ProductCatalog from '@/components/storefront/product-catalog'
 import { products } from '@/lib/store-products'
+import { getCatalog } from '@/lib/catalog'
 
 export const metadata = {
   title: 'The ORO Sale — Marked-down everyday pieces',
@@ -9,7 +10,11 @@ export const metadata = {
 }
 
 export default async function SalePage() {
-  const saleProducts = products.filter((product) => product.oldPrice && product.oldPrice > product.price)
+  const catalog = await getCatalog().catch((cause: unknown) => {
+    if (cause instanceof Error && cause.message === 'Supabase catalog is not configured.') return products
+    throw cause
+  })
+  const saleProducts = catalog.filter((product) => product.oldPrice && product.oldPrice > product.price)
 
   return <>
     <StoreHeader />
