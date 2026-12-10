@@ -16,9 +16,9 @@ declare global {
   }
 }
 
-type CheckoutFields = { name: string; email: string; phone: string; address: string; city: string; state: string; postal: string }
+type CheckoutFields = { name: string; email: string; phone: string; address: string; address2: string; city: string; state: string; postal: string }
 type RazorpayCheckoutResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
-const emptyForm: CheckoutFields = { name: '', email: '', phone: '', address: '', city: '', state: '', postal: '' }
+const emptyForm: CheckoutFields = { name: '', email: '', phone: '', address: '', address2: '', city: '', state: '', postal: '' }
 const digitsOnly = (value: string) => value.replace(/\D/g, '').slice(-10)
 
 type PostalLookupResponse = { Status?: string; Message?: string; PostOffice?: Array<{ Name?: string; District?: string; State?: string; Country?: string; DeliveryStatus?: string; Pincode?: string }> | null }
@@ -65,7 +65,7 @@ export default function CheckoutPage() {
             if (!response.ok) throw new Error(result.error ?? 'Could not load your account.')
             if (!active) return
             const profile = result.profile
-            setForm({ name: profile.full_name ?? '', email: currentUser.email ?? profile.email ?? '', phone: profile.phone ?? '', address: profile.address ?? '', city: profile.city ?? '', state: profile.state ?? '', postal: profile.postal_code ?? '' })
+            setForm({ name: profile.full_name ?? '', email: currentUser.email ?? profile.email ?? '', phone: digitsOnly(profile.phone ?? ''), address: (profile.address ?? '').split('\n')[0] ?? '', address2: (profile.address ?? '').split('\n').slice(1).join('\n'), city: profile.city ?? '', state: profile.state ?? '', postal: profile.postal_code ?? '' })
           } catch (cause) {
             if (active) setError(cause instanceof Error ? cause.message : 'Could not load your account.')
           } finally {
@@ -165,7 +165,7 @@ export default function CheckoutPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
-          customer: form,
+          customer: { ...form, phone: digitsOnly(form.phone), address: [form.address.trim(), form.address2.trim()].filter(Boolean).join('\n') },
           paymentMethod,
           idempotencyKey: idempotencyKey.current.key,
           items: [
@@ -247,7 +247,7 @@ export default function CheckoutPage() {
       <form className="checkout-page-form" onSubmit={placeOrder}>
         <h2>Delivery address</h2>
         <div className="checkout-fields">
-          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Street address', 'text', 'street-address'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' ? 'full' : ''}`} key={key}>{label}<input type={type} autoComplete={autocomplete} inputMode={key === 'postal' || key === 'phone' ? 'numeric' : undefined} required maxLength={key === 'postal' ? 6 : key === 'phone' ? 15 : 240} value={form[key]} onChange={(event) => key === 'postal' ? updatePostal(event.target.value) : key === 'city' || key === 'state' ? undefined : setForm({ ...form, [key]: event.target.value })} readOnly={key === 'email' || key === 'city' || key === 'state'} /></label>)}
+          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Address line 1', 'text', 'address-line1'], ['address2', 'Address line 2 (optional)', 'text', 'address-line2'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' || key === 'address2' ? 'full' : ''}`} key={key}>{label}{key === 'phone' ? <span className="checkout-phone-input"><span className="checkout-phone-code">+91</span><input type="tel" autoComplete="tel-national" inputMode="numeric" required minLength={10} maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile number" value={form.phone} onChange={(event) => setForm({ ...form, phone: digitsOnly(event.target.value) })} /></span> : <input type={type} autoComplete={autocomplete} inputMode={key === 'postal' ? 'numeric' : undefined} required={key !== 'address2'} maxLength={key === 'postal' ? 6 : 240} value={form[key]} onChange={(event) => key === 'postal' ? updatePostal(event.target.value) : key === 'city' || key === 'state' ? undefined : setForm({ ...form, [key]: event.target.value })} readOnly={key === 'email' || key === 'city' || key === 'state'} />}</label>)}
           {pinStatus !== 'idle' && <p className={`checkout-pin-status ${pinStatus}`} role="status">{pinStatus === 'checking' ? 'Checking PIN code…' : pinStatus === 'valid' ? 'PIN code verified. City / district and state filled automatically.' : pinStatus === 'invalid' ? 'PIN code not found. Check the 6 digits and try again.' : 'PIN lookup is temporarily unavailable. Please retry in a moment.'}</p>}
         </div>
         <section className="payment-section" aria-labelledby="payment-heading"><h2 id="payment-heading">Payment</h2><label className={`payment-choice ${paymentMethod === 'cod' ? 'selected' : ''}`}><input type="radio" name="payment" value="cod" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /> <strong>Cash on delivery</strong><span>Pay in INR when your order arrives</span></label><label className={`payment-choice ${paymentMethod === 'upi' ? 'selected' : ''}`}><input type="radio" name="payment" value="upi" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} /> <strong>UPI / online payment</strong><span className="payment-status">Secure Razorpay checkout</span></label>{paymentMethod === 'upi' && <p className="detail-note">Pay securely using Razorpay. UPI, cards and netbanking availability depends on your Razorpay account settings.</p>}{cancelledOrderId && user && <button className="verification-send" type="button" disabled={releasingCancelledOrder} onClick={() => void releaseCancelledOrder()}>{releasingCancelledOrder ? 'Releasing order…' : 'Release cancelled UPI order'}</button>}</section>
