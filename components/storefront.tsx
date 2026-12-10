@@ -4,7 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Heart, Menu, Minus, Play, Plus, Search, ShoppingBag, Sparkles, Truck, X } from 'lucide-react'
-import { formatPrice, getProductImages, products, type Product } from '@/lib/store-products'
+import { formatPrice, getProductImages, type Product } from '@/lib/store-products'
 import { discountPercent, FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
 import { cartKey, useCart } from '@/components/storefront/cart-store'
 import { isVariantAvailable } from '@/components/storefront/stock'
@@ -18,7 +18,7 @@ const reelPreviews = [
   { image: '/product-poplin-shirt.png', alt: 'Relaxed white cotton shirt with a soft drape', title: 'A softer kind of staple' },
 ]
 
-export default function Storefront() {
+export default function Storefront({ products }: { products: Product[] }) {
   const [category, setCategory] = useState('Everything')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Product | null>(null)
@@ -36,8 +36,8 @@ export default function Storefront() {
   const visibleProducts = useMemo(() => products.filter((product) => {
     const matchesCategory = category === 'Everything' || product.category === category
     const matchesQuery = `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase())
-    return matchesCategory && matchesQuery
-  }).slice(0, 4), [category, query])
+    return product.badge?.trim().toLowerCase() === 'bestsellers' && matchesCategory && matchesQuery
+  }).slice(0, 4), [products, category, query])
   const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : FREE_SHIPPING_FEE
 
   function showNotice(message: string) {

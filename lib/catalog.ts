@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { Product } from '@/lib/store-products'
 import { freeGiftIds } from '@/lib/promotions'
 
-function getServerSupabase() {
+function getSupabaseConfig() {
   const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL
     ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.ECOMMERCE_STORE_SUPABASE_SECRET_KEY ?? process.env.ECOMMERCE_STORE_SUPABASE_SERVICE_ROLE_KEY
@@ -11,6 +11,16 @@ function getServerSupabase() {
     ?? process.env.NEXT_PUBLIC_ECOMMERCE_STORE_SUPABASE_PUBLISHABLE_KEY
     ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
     ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  return { url, key }
+}
+
+export function hasCatalogConfiguration() {
+  const { url, key } = getSupabaseConfig()
+  return Boolean(url && key)
+}
+
+function getServerSupabase() {
+  const { url, key } = getSupabaseConfig()
   if (!url || !key) throw new Error('Supabase catalog is not configured.')
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
@@ -21,10 +31,12 @@ function toOptions(value: unknown): string[] {
   return []
 }
 
-export async function getCatalog(): Promise<Product[]> {
+export async function getCatalog({ badge }: { badge?: string } = {}): Promise<Product[]> {
   const db = getServerSupabase()
+  const productsQuery = db.from('products').select('id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,active').eq('active',true)
+  if (badge) productsQuery.eq('badge', badge)
   const [{data,error}, {data:inventory, error:inventoryError}] = await Promise.all([
-    db.from('products').select('id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,active').eq('active',true).order('created_at',{ascending:false}),
+    productsQuery.order('created_at',{ascending:false}),
     db.from('product_inventory').select('product_id,size,color,stock_on_hand'),
   ])
    if (error) {
