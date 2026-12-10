@@ -1963,3 +1963,8 @@ a { color: inherit; text-decoration: none; }
   .store-page.cart-page .cart-page-line > strong { max-width:65px; font-size:9px; }
   .store-page.cart-page .cart-page-info .product-name { font-size:12px; }
 }
+
+.checkout-phone-input { display:flex; align-items:stretch; width:100%; border:1px solid #d8d6ce; background:#fff; }
+.checkout-phone-code { display:flex; align-items:center; justify-content:center; flex:0 0 54px; border-right:1px solid #e5e2da; color:#35463b; font-size:13px; }
+.checkout-phone-input input { min-width:0; width:100%; border:0!important; outline-offset:-2px; }
+.checkout-phone-input:focus-within { border-color:#53665b; }
