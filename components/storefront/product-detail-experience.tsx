@@ -14,6 +14,7 @@ const swatches: Record<string, string> = {
   oat: '#d8c9ad', ink: '#252722', cognac: '#9b6647', black: '#252722', cloud: '#faf9f4',
   sage: '#9ca28e', gold: '#c6a45e', silver: '#c7c8c4', butter: '#e7d899', moss: '#68775a',
   natural: '#d8c9ad', espresso: '#594438', stone: '#b9ad9b',
+  'grey melange': '#a7a9ac', lavender: '#b9a0d4',
 }
 
 export default function ProductDetailExperience({ product, recommendations }: { product: Product; recommendations: Product[] }) {
