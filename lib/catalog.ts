@@ -33,7 +33,7 @@ function toOptions(value: unknown): string[] {
 
 export async function getCatalog({ badge }: { badge?: string } = {}): Promise<Product[]> {
   const db = getServerSupabase()
-  const productsQuery = db.from('products').select('id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,active').eq('active',true)
+  const productsQuery = db.from('products').select('id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,gallery_images,active').eq('active',true)
   if (badge) productsQuery.eq('badge', badge)
   const [{data,error}, {data:inventory, error:inventoryError}] = await Promise.all([
     productsQuery.order('created_at',{ascending:false}),
@@ -48,7 +48,7 @@ export async function getCatalog({ badge }: { badge?: string } = {}): Promise<Pr
   for (const row of inventory ?? []) stock.set(row.product_id+'||'+row.size+'||'+row.color,Number(row.stock_on_hand))
   return (data??[]).filter((row:any)=>!freeGiftIds.has(row.id)).map((row:any)=>({
     id:row.id,name:row.name,category:row.category,price:Number(row.price),oldPrice:row.old_price?Number(row.old_price):undefined,
-    image:row.image,hoverImage:undefined,variantImages:row.variant_images??undefined,alt:row.alt,description:row.description,
+    image:row.image,hoverImage:undefined,variantImages:row.variant_images??undefined,galleryImages:toOptions(row.gallery_images),alt:row.alt,description:row.description,
     sizes:toOptions(row.sizes),colors:toOptions(row.colors),badge:row.badge??undefined,
     inventory:Object.fromEntries(stock.entries().filter(([key])=>key.startsWith(row.id+'||')).map(([key,value])=>[key.slice(row.id.length+2),value])),
   })) as Product[]
