@@ -7,6 +7,7 @@ export type Product = {
   image: string
   hoverImage?: string
   variantImages?: Record<string, string[]>
+  galleryImages?: string[]
   alt: string
   description: string
   sizes: string[]
@@ -16,10 +17,10 @@ export type Product = {
 }
 
 export function getProductImages(product: Product, color = product.colors[0] ?? '') {
-  const variantGallery = product.variantImages?.[color]?.filter(Boolean)
-  if (variantGallery?.length) return variantGallery
-  const gallery = [product.image, product.hoverImage].filter((image): image is string => Boolean(image))
-  return product.colors.indexOf(color) > 0 ? gallery.reverse() : gallery
+  const variantGallery = product.variantImages?.[color]?.filter(Boolean) ?? []
+  const primaryImages = variantGallery.length ? variantGallery : [product.image]
+  const gallery = [...primaryImages, ...(product.galleryImages ?? []), product.hoverImage]
+  return [...new Set(gallery.filter((image): image is string => Boolean(image)))]
 }
 
 export const products: Product[] = [
