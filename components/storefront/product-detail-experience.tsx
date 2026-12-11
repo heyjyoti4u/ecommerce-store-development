@@ -47,7 +47,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
       {product.colors.length > 0 && <>
         <span className="option-label">Colour · {color || 'Choose a colour'}</span>
         <div className="option-row" role="group" aria-label="Choose a colour">
-          {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ backgroundColor: getColorSwatch(value) }} aria-label={value} title={value} aria-pressed={color === value} onClick={() => selectColor(value)} />)}
+          {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ background: getColorSwatch(value) }} aria-label={value} title={value} aria-pressed={color === value} onClick={() => selectColor(value)} />)}
         </div>
       </>}
       {product.sizes.length > 0 && <>
