@@ -41,6 +41,6 @@ const colorSwatches: Record<string, string> = {
 }
 
 export function getColorSwatch(color: string): string {
-  const normalized = color.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\\s+/g, ' ')
-  return colorSwatches[normalized] ?? colorSwatches[normalized.replace(/\\s+/g, '')] ?? '#d8c9ad'
+  const normalized = color.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
+  return colorSwatches[normalized] ?? colorSwatches[normalized.replace(/\s+/g, '')] ?? '#d8c9ad'
 }
