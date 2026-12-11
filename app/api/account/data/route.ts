@@ -13,17 +13,46 @@ function response(body: unknown, status = 200) {
   })
 }
 
+async function getOrCreateSupabaseAuthUser(
+  database: ReturnType<typeof getSupabaseServiceClient>,
+  email: string,
+  fullName: string,
+) {
+  const normalizedEmail = email.toLowerCase()
+  const { data: usersPage, error: listError } = await database.auth.admin.listUsers({ page: 1, perPage: 1000 })
+  if (listError) throw listError
+  const existing = usersPage.users.find((candidate) => candidate.email?.toLowerCase() === normalizedEmail)
+  if (existing) return existing.id
+
+  const { data, error } = await database.auth.admin.createUser({
+    email: normalizedEmail,
+    password: `${crypto.randomUUID()}-${crypto.randomUUID()}!`,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  })
+  if (error) {
+    const { data: refreshed, error: refreshError } = await database.auth.admin.listUsers({ page: 1, perPage: 1000 })
+    const concurrent = refreshed?.users.find((candidate) => candidate.email?.toLowerCase() === normalizedEmail)
+    if (refreshError || !concurrent) throw error
+    return concurrent.id
+  }
+  return data.user.id
+}
+
 async function attachProfile(
   database: ReturnType<typeof getSupabaseServiceClient>,
   profile: { id: string; user_id: string | null; firebase_uid: string | null },
   firebaseUid: string,
+  email: string,
+  fullName: string,
 ) {
   if (profile.firebase_uid === firebaseUid) return
   if (profile.firebase_uid) throw new Error('This customer profile is linked to another account.')
 
+  const userId = profile.user_id ?? await getOrCreateSupabaseAuthUser(database, email, fullName)
   const { data, error } = await database
     .from('customer_profiles')
-    .update({ firebase_uid: firebaseUid, user_id: profile.user_id ?? crypto.randomUUID() })
+    .update({ firebase_uid: firebaseUid, user_id: userId })
     .eq('id', profile.id)
     .is('firebase_uid', null)
     .select('id')
@@ -80,34 +109,34 @@ async function getOrCreateProfile(
   }
 
   if (existingProfile) {
-    await attachProfile(database, existingProfile, user.uid)
+    if (!user.email || !user.email_verified) throw new Error('Verify your email before linking your customer account.')
+    const fullName = typeof user.name === 'string' && user.name.trim() ? user.name.trim() : user.email.split('@')[0]
+    await attachProfile(database, existingProfile, user.uid, user.email, fullName)
   } else {
     if (!user.phone_number && (!user.email || !user.email_verified)) {
       throw new Error('Verify your email before linking your customer account and order history.')
     }
 
-    const email = user.email && user.email_verified ? user.email.toLowerCase() : null
-    const { error } = await database.from('customer_profiles').insert({
-      firebase_uid: user.uid,
-      user_id: crypto.randomUUID(),
-      email,
-      full_name: typeof user.name === 'string' && user.name.trim()
-        ? user.name.trim()
-        : email?.split('@')[0] ?? 'ORO customer',
-      phone: user.phone_number ?? '',
-      address: '',
-      city: '',
-      state: '',
-      postal_code: '',
-    })
+    if (!user.email || !user.email_verified) throw new Error('Verify your email before creating your customer account.')
+    const email = user.email.toLowerCase()
+    const fullName = typeof user.name === 'string' && user.name.trim() ? user.name.trim() : email.split('@')[0]
+    const userId = await getOrCreateSupabaseAuthUser(database, email, fullName)
+    const { data: createdProfile, error } = await database
+      .from('customer_profiles')
+      .update({ firebase_uid: user.uid, email, full_name: fullName, phone: user.phone_number ?? '' })
+      .eq('user_id', userId)
+      .select('id')
+      .maybeSingle()
 
-    if (error) {
-      const { data: concurrentProfile } = await database
+    if (error) throw error
+    if (!createdProfile) {
+      const { data: existingByEmail, error: profileError } = await database
         .from('customer_profiles')
-        .select('id')
-        .eq('firebase_uid', user.uid)
+        .select('id,user_id,firebase_uid')
+        .eq('email', email)
         .maybeSingle()
-      if (!concurrentProfile) throw error
+      if (profileError || !existingByEmail) throw profileError ?? new Error('Customer profile could not be created.')
+      await attachProfile(database, existingByEmail, user.uid, email, fullName)
     }
   }
 
