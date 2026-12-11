@@ -14,6 +14,10 @@ export type Product = {
   colors: string[]
   badge?: string
   inventory?: Record<string, number>
+  fitType?: string
+  fabric?: string
+  fabricGsm?: string
+  sizeChart?: Array<{ size: string; chest?: number; waist?: number; hip?: number; shoulder?: number; length?: number }>
 }
 
 export function getProductImages(product: Product, color = product.colors[0] ?? '') {
