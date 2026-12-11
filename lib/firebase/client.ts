@@ -42,9 +42,9 @@ export async function getFirebaseAuth(): Promise<any> {
   return loading
 }
 
-export async function sendFirebaseVerificationEmail(user: any): Promise<boolean> {
+export async function sendFirebaseVerificationEmail(user: any, returnUrl = `${window.location.origin}/account?emailVerified=1`): Promise<boolean> {
   try {
-    await user.sendEmailVerification({ url: `${window.location.origin}/account?emailVerified=1` })
+    await user.sendEmailVerification({ url: returnUrl })
     return true
   } catch (cause) {
     const code = (cause as { code?: string } | null)?.code
