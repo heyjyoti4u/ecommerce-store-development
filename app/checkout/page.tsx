@@ -306,7 +306,7 @@ export default function CheckoutPage() {
     {authLoading ? <p className="checkout-auth-prompt" role="status">Preparing secure checkout…</p> : <div className="checkout-layout">
       <form className="checkout-page-form" onSubmit={placeOrder}>
         <h2>Delivery address</h2>
-        {!user && <p className="detail-note">Enter your details. We’ll create your ORO customer account securely and verify your email—no password or signup form needed.</p>}
+        {!user && <><p className="detail-note">Enter your details. We’ll create your ORO customer account securely and verify your email—no password or signup form needed.</p><p className="detail-note">Already have an ORO account? <Link href="/account/signin?next=%2Fcheckout">Sign in</Link></p></>}
         {verificationMessage && <p className="checkout-auth-prompt" role="status">{verificationMessage}</p>}
         {verificationPending && <p className="checkout-auth-prompt" role="status">Waiting for email verification. Keep this checkout open.</p>}
         <div className="checkout-fields">
