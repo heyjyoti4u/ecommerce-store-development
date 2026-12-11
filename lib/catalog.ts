@@ -33,7 +33,7 @@ function toOptions(value: unknown): string[] {
 
 export async function getCatalog({ badge }: { badge?: string } = {}): Promise<Product[]> {
   const db = getServerSupabase()
-  const productsQuery = db.from('products').select('id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,gallery_images,active').eq('active',true)
+  const productsQuery = db.from('products').select('id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,gallery_images,fit_type,fabric,fabric_gsm,size_chart,active').eq('active',true)
   if (badge) productsQuery.eq('badge', badge)
   const [{data,error}, {data:inventory, error:inventoryError}] = await Promise.all([
     productsQuery.order('created_at',{ascending:false}),
@@ -50,6 +50,7 @@ export async function getCatalog({ badge }: { badge?: string } = {}): Promise<Pr
     id:row.id,name:row.name,category:row.category,price:Number(row.price),oldPrice:row.old_price?Number(row.old_price):undefined,
     image:row.image,hoverImage:undefined,variantImages:row.variant_images??undefined,galleryImages:toOptions(row.gallery_images),alt:row.alt,description:row.description,
     sizes:toOptions(row.sizes),colors:toOptions(row.colors),badge:row.badge??undefined,
+    fitType:row.fit_type??undefined,fabric:row.fabric??undefined,fabricGsm:row.fabric_gsm??undefined,sizeChart:Array.isArray(row.size_chart)?row.size_chart:[],
     inventory:Object.fromEntries(stock.entries().filter(([key])=>key.startsWith(row.id+'||')).map(([key,value])=>[key.slice(row.id.length+2),value])),
   })) as Product[]
 }
