@@ -206,7 +206,7 @@ export default function CheckoutPage() {
           throw cause
         }
         setUser(activeUser)
-        await sendFirebaseVerificationEmail(activeUser)
+        await sendFirebaseVerificationEmail(activeUser, `${window.location.origin}/checkout?emailVerified=1`)
         setVerificationPending(true)
         setVerificationMessage('We sent a verification link to ' + email + '. Open it in this browser; checkout will continue automatically after verification.')
         return
