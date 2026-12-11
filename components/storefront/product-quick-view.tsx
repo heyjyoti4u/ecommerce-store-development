@@ -6,13 +6,7 @@ import type { Product } from '@/lib/store-products'
 import { formatPrice, getProductImages } from '@/lib/store-products'
 import { useCart } from '@/components/storefront/cart-store'
 import { getVariantStock } from '@/components/storefront/stock'
-
-const swatches: Record<string, string> = {
-  oat:'#d8c9ad', ink:'#252722', cognac:'#9b6647', black:'#252722', cloud:'#faf9f4',
-  sage:'#9ca28e', gold:'#c6a45e', silver:'#c7c8c4', butter:'#e7d899', moss:'#68775a',
-  natural:'#d8c9ad', espresso:'#594438', stone:'#b9ad9b',
-  'grey melange':'#a7a9ac', lavender:'#b9a0d4',
-}
+import { getColorSwatch } from '@/lib/color-swatches'
 
 export default function ProductQuickView({ product, onClose }: { product: Product; onClose: () => void }) {
   const [color, setColor] = useState(product.colors[0] ?? 'Natural')
@@ -35,7 +29,7 @@ export default function ProductQuickView({ product, onClose }: { product: Produc
         <div className="quick-view-option">
           <span className="option-label">Colour · {color}</span>
           <div className="option-row">
-            {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ backgroundColor: swatches[value.toLowerCase()] ?? '#d8c9ad' }} aria-label={value} aria-pressed={color === value} onClick={() => setColor(value)} />)}
+            {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ backgroundColor: getColorSwatch(value) }} aria-label={value} aria-pressed={color === value} onClick={() => setColor(value)} />)}
           </div>
         </div>
 
