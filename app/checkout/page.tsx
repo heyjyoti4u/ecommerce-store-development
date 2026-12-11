@@ -230,7 +230,7 @@ export default function CheckoutPage() {
       }
       idempotencyKey.current = null
       clear()
-      router.push(`/order-confirmation?order=${encodeURIComponent(result.orderNumber)}&total=${encodeURIComponent(String(result.total))}`)
+      router.push(`/order-confirmation?order=${encodeURIComponent(result.orderNumber)}&total=${encodeURIComponent(String(result.total))}&cod=${paymentMethod === 'cod' ? '1' : '0'}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Please try again.')
     } finally {
