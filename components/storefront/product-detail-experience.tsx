@@ -9,13 +9,7 @@ import ProductCard from '@/components/storefront/product-card'
 import WishlistButton from '@/components/storefront/wishlist-button'
 import { getVariantStock } from '@/components/storefront/stock'
 import { discountPercent, FREE_GIFT_THRESHOLD, freeGifts } from '@/lib/promotions'
-
-const swatches: Record<string, string> = {
-  oat: '#d8c9ad', ink: '#252722', cognac: '#9b6647', black: '#252722', cloud: '#faf9f4',
-  sage: '#9ca28e', gold: '#c6a45e', silver: '#c7c8c4', butter: '#e7d899', moss: '#68775a',
-  natural: '#d8c9ad', espresso: '#594438', stone: '#b9ad9b',
-  'grey melange': '#a7a9ac', lavender: '#b9a0d4',
-}
+import { getColorSwatch } from '@/lib/color-swatches'
 
 export default function ProductDetailExperience({ product, recommendations }: { product: Product; recommendations: Product[] }) {
   const [color, setColor] = useState(product.colors[0] ?? '')
@@ -53,7 +47,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
       {product.colors.length > 0 && <>
         <span className="option-label">Colour · {color || 'Choose a colour'}</span>
         <div className="option-row" role="group" aria-label="Choose a colour">
-          {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ backgroundColor: swatches[value.toLowerCase()] ?? '#d8c9ad' }} aria-label={value} title={value} aria-pressed={color === value} onClick={() => selectColor(value)} />)}
+          {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ backgroundColor: getColorSwatch(value) }} aria-label={value} title={value} aria-pressed={color === value} onClick={() => selectColor(value)} />)}
         </div>
       </>}
       {product.sizes.length > 0 && <>
