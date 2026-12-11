@@ -97,7 +97,14 @@ export async function POST(request: Request) {
       if (orderError?.message?.includes('UPI transaction limit')) return NextResponse.json({ error: 'Online payments are limited to ₹100,000 per order. Choose COD or reduce the order total.' }, { status: 400 })
       return NextResponse.json({ error: orderError?.message?.toLowerCase().includes('stock') ? 'One of the items is no longer available in that quantity.' : 'We could not save your order. Please try again in a moment.' }, { status: 503 })
     }
-    if (paymentMethod === 'cod') return NextResponse.json({ orderNumber: order.order_number, total: Number(order.total), currency: 'INR', paymentMethod: 'cod' }, { status: 201 })
+    if (paymentMethod === 'cod') {
+      const { error: verificationError } = await service.from('orders').update({ cod_whatsapp_status: 'pending' }).eq('id', order.order_id)
+      if (verificationError) {
+        console.error('[orders] COD WhatsApp status update failed:', verificationError.message)
+        return NextResponse.json({ error: 'Your order was saved, but WhatsApp confirmation setup failed. Please contact support with your order number.' }, { status: 503 })
+      }
+      return NextResponse.json({ orderNumber: order.order_number, total: Number(order.total), currency: 'INR', paymentMethod: 'cod' }, { status: 201 })
+    }
 
     const { data: attempts, error: attemptError } = await service.rpc('begin_account_payment', {
       p_user_id: profile.user_id, p_order_id: order.order_id, p_request_id: idempotencyKey,
