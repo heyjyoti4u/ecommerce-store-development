@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
-  catch { return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 }) }
+  catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 }) }
 
 
   try {

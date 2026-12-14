@@ -9,7 +9,7 @@ export async function POST(request: Request) {
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in to cancel an order.' }, { status: 401 })
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
-  catch { return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 }) }
+  catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 }) }
   let body: { orderId?: unknown; reason?: unknown }
   try { body = await request.json() as { orderId?: unknown; reason?: unknown } }
   catch { return NextResponse.json({ error: 'Invalid cancellation request.' }, { status: 400 }) }

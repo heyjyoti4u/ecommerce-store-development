@@ -159,7 +159,7 @@ async function getFirebaseUser(request: Request) {
 
   try {
     return { user: await verifyFirebaseIdToken(authorization.slice(7)), error: null }
-    } catch (cause) {
+  } catch (cause) {
     const message = cause instanceof Error ? cause.message : ''
     const code = (cause as { code?: string } | null)?.code ?? ''
     console.error('FIREBASE_VERIFY_FAILED', code, message)

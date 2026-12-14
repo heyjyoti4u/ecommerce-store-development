@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in and confirm your email before placing an order.' }, { status: 401 })
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
-  catch { return NextResponse.json({ error: 'Please sign in again and confirm your email before placing the order.' }, { status: 401 }) }
+  catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again and confirm your email before placing the order.' }, { status: 401 }) }
   if (!firebaseUser.email || !firebaseUser.email_verified) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
 
   let body: Record<string, unknown>

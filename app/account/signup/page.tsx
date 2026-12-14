@@ -25,7 +25,8 @@ export default function SignupPage() {
       let emailSendFailed = false
       try {
         await sendFirebaseVerificationEmail(credential.user)
-      } catch {
+      } catch (cause) {
+        console.error('VERIFICATION_EMAIL_FAILED', (cause as { code?: string })?.code, cause)
         emailSendFailed = true
       }
       location.assign(emailSendFailed ? '/account?verification=pending&emailSendFailed=1' : '/account?verification=pending')
