@@ -159,12 +159,20 @@ async function getFirebaseUser(request: Request) {
 
   try {
     return { user: await verifyFirebaseIdToken(authorization.slice(7)), error: null }
-  } catch (cause) {
+    } catch (cause) {
     const message = cause instanceof Error ? cause.message : ''
+    const code = (cause as { code?: string } | null)?.code ?? ''
+    console.error('FIREBASE_VERIFY_FAILED', code, message)
+
     if (message.toLowerCase().includes('verify your email')) {
       return { user: null, error: response({ error: 'Verify your email before accessing your customer profile.' }, 403) }
     }
-    return { user: null, error: response({ error: 'Your session expired. Sign in again.' }, 401) }
+    // Sirf asli token problems (expired, revoked, invalid) ko 401 kaho
+    if (code.startsWith('auth/') && code !== 'auth/internal-error') {
+      return { user: null, error: response({ error: 'Your session expired. Sign in again.' }, 401) }
+    }
+    // Baaki sab server ki problem hai, user ki nahi
+    return { user: null, error: response({ error: 'We could not load your account right now. Please try again shortly.' }, 500) }
   }
 }
 
