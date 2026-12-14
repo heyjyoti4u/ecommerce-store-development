@@ -3,7 +3,6 @@ import { notFound } from 'next/navigation'
 import StoreHeader from '@/components/store-header'
 import ProductDetailExperience from '@/components/storefront/product-detail-experience'
 import { getCatalog, getProduct } from '@/lib/catalog'
-import { formatPrice } from '@/lib/store-products'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -34,7 +33,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     '@type': 'Product',
     name: product.name,
     description: product.description,
-    image: [product.image, ...product.galleryImages ?? []].map((image) => image.startsWith('http') ? image : new URL(image, siteUrl).toString()),
+    image: [product.image, ...(product.galleryImages ?? [])].map((image) => image.startsWith('http') ? image : new URL(image, siteUrl).toString()),
     sku: product.id,
     brand: { '@type': 'Brand', name: 'ORO' },
     offers: {
@@ -42,9 +41,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       url: new URL(`/products/${product.id}`, siteUrl).toString(),
       priceCurrency: 'INR',
       price: product.price,
-      availability: product.inventory && Object.values(product.inventory).some((stock) => stock > 0) ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
     },
   }
-  return <><StoreHeader /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\\\u003c') }} /><main className="store-page product-detail-page"><div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products" prefetch>Shop</Link><span>/</span>{product.name}</div><ProductDetailExperience product={product} recommendations={recommendations} /></main></>
+  return <><StoreHeader /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\u003c') }} /><main className="store-page product-detail-page"><div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products" prefetch>Shop</Link><span>/</span>{product.name}</div><ProductDetailExperience product={product} recommendations={recommendations} /></main></>
 }
