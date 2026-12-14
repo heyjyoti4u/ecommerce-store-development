@@ -24,3 +24,5 @@ jobs:
         run: pnpm install --no-frozen-lockfile
       - name: TypeScript check
         run: pnpm typecheck
+      - name: Cloudflare production build check
+        run: pnpm build:cf
