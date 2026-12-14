@@ -7,6 +7,7 @@ import { getCatalog } from '@/lib/catalog'
 export const metadata = {
   title: 'The ORO Sale — Marked-down everyday pieces',
   description: 'Shop marked-down ORO clothing, bags and accessories. Sale prices are shown in Indian rupees.',
+  alternates: { canonical: '/sale' },
 }
 
 export default async function SalePage() {
