@@ -8,6 +8,7 @@ import { formatPrice, getProductImages, type Product } from '@/lib/store-product
 import { discountPercent, FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
 import { cartKey, useCart } from '@/components/storefront/cart-store'
 import { isVariantAvailable } from '@/components/storefront/stock'
+import { getColorSwatch } from '@/lib/color-swatches'
 import StoreHeader from '@/components/store-header'
 import InstallAppButton from '@/components/storefront/install-app-button'
 import { useRouter } from 'next/navigation'
@@ -124,7 +125,7 @@ export default function Storefront({ products }: { products: Product[] }) {
                 <button type="button" className="product-add" aria-label={`Quick add ${product.name} in ${cardColor}`} disabled={!isVariantAvailable(product, product.sizes[0], cardColor)} onClick={() => addToCart(product, product.sizes[0], cardColor)}><Plus size={17} /></button>
               </div>
               <div className="product-info"><button type="button" style={{ border: 0, background: 'none', textAlign: 'left', padding: 0 }} onClick={() => openProduct(product)}><div className="product-name">{product.name}</div><div className="product-category">{product.category}</div></button><div className={`price ${salePercent > 0 ? 'price-on-sale' : ''}`}>{formatPrice(product.price)}{product.oldPrice && <span className="old-price">{formatPrice(product.oldPrice)}</span>}</div></div>
-              <div className="color-dots" role="group" aria-label={`Choose a colour for ${product.name}`}>{product.colors.slice(0, 3).map((color, index) => <button key={color} type="button" className={`color-dot collection-swatch ${cardColor === color ? 'is-selected' : ''}`} aria-label={color} aria-pressed={cardColor === color} title={color} style={{ background: color.toLowerCase() === 'cloud' ? '#faf9f4' : color.toLowerCase() === 'cognac' ? '#9b6647' : color.toLowerCase() === 'moss' || color.toLowerCase() === 'sage' ? '#9ca28e' : color.toLowerCase() === 'ink' || color.toLowerCase() === 'black' ? '#252722' : color.toLowerCase() === 'gold' ? '#c6a45e' : color.toLowerCase() === 'silver' ? '#c7c8c4' : ['#d8c9ad','#b4977b','#e7dfcb'][index % 3] }} onClick={() => setHomeColors((current) => ({ ...current, [product.id]: color }))} />)}<span className="selected-color-name">{cardColor}</span></div>
+              <div className="collection-swatches" role="group" aria-label={`Choose a colour for ${product.name}`}>{product.colors.map((color) => <button key={color} type="button" className={`color-dot collection-swatch ${cardColor === color ? 'is-selected' : ''}`} aria-label={color} aria-pressed={cardColor === color} title={color} style={{ background: getColorSwatch(color) }} onClick={() => setHomeColors((current) => ({ ...current, [product.id]: color }))} />)}<span className="selected-color-name">{cardColor}</span></div>
             </article>
           })}
         </div>
