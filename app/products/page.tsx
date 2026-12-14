@@ -6,7 +6,7 @@ import { getCatalog } from '@/lib/catalog'
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-export const metadata = { title: 'Shop all — ORO', description: 'Explore thoughtful clothing, bags and accessories from ORO. Prices in Indian rupees.' }
+export const metadata = { title: 'Shop all — ORO', description: 'Explore thoughtful clothing, bags and accessories from ORO. Prices in Indian rupees.', alternates: { canonical: '/products' } }
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
   const [{ category }, products] = await Promise.all([searchParams, getCatalog()])
