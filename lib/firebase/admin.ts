@@ -4,16 +4,15 @@ import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 
 const appName = 'oro-firebase-admin'
+const fallbackProjectId = 'orodevelopment-88742'
 
 function getFirebaseAdminAuth() {
   const existingApp = getApps().find((app) => app.name === appName)
   if (existingApp) return getAuth(existingApp)
 
-  // Verifying ID tokens only needs the project ID (Google's public keys are fetched over HTTPS).
-  // Avoiding service-account credentials keeps this working on Cloudflare Workers.
-  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
-  if (!projectId) throw new Error('Firebase project ID is not configured.')
-
+  // The Firebase project ID is public and is only used to verify token audience/signature.
+  // Keep an environment override for deployments that use a different Firebase project.
+  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || fallbackProjectId
   const app = initializeApp({ projectId }, appName)
 
   return getAuth(app)
