@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, X } from 'lucide-react'
 import { cartKey, useCart } from '@/components/storefront/cart-store'
-import { formatPrice, getProductImages, products } from '@/lib/store-products'
+import { formatPrice, getProductImages } from '@/lib/store-products'
+import type { Product } from '@/lib/store-products'
 import { getVariantStock } from '@/components/storefront/stock'
 import CartRewards from '@/components/storefront/cart-rewards'
 import WishlistButton from '@/components/storefront/wishlist-button'
@@ -13,8 +14,9 @@ import { FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
 export default function CartDrawer() {
   const { items, count, subtotal, drawerOpen, closeDrawer, setQuantity, remove, selectedGift, add } = useCart()
   const recommendationSlider = useRef<HTMLDivElement>(null)
+  const [recommendations, setRecommendations] = useState<Product[]>([])
   const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : FREE_SHIPPING_FEE
-  const recommendations = useMemo(() => products.filter((product) => !items.some((item) => item.product.id === product.id)).slice(0, 6), [items])
+
 
   useEffect(() => {
     if (!drawerOpen) return
