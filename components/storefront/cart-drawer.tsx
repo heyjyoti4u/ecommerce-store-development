@@ -19,6 +19,27 @@ export default function CartDrawer() {
 
 
   useEffect(() => {
+    if (!drawerOpen || items.length === 0) {
+      setRecommendations([])
+      return
+    }
+
+    const controller = new AbortController()
+    const excluded = items.map((item) => item.product.id).join(',')
+    fetch('/api/products/recommendations?exclude=' + encodeURIComponent(excluded), {
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error('Could not load recommendations')))
+      .then((data: { products?: Product[] }) => setRecommendations(data.products ?? []))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setRecommendations([])
+      })
+
+    return () => controller.abort()
+  }, [drawerOpen, items])
+
+  useEffect(() => {
     if (!drawerOpen) return
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
