@@ -23,6 +23,9 @@ export default function WishlistButton({ productId, className = '', onRemoved, s
           if (!user) { setSaved(false); setReady(true); return }
           try {
             const token = await user.getIdToken()
+            const accountResponse = await fetch('/api/account/data', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+            const account = await accountResponse.json()
+            if (!accountResponse.ok) throw new Error(account.error || 'Could not load your account.')
             const response = await fetch('/api/wishlist', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
             const result = await response.json()
             if (!response.ok) throw new Error(result.error || 'Wishlist unavailable.')
@@ -47,6 +50,9 @@ export default function WishlistButton({ productId, className = '', onRemoved, s
       const user = auth.currentUser
       if (!user) { router.push(`/account?next=${encodeURIComponent('/wishlist')}`); return }
       const token = await user.getIdToken()
+      const accountResponse = await fetch('/api/account/data', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+      const account = await accountResponse.json()
+      if (!accountResponse.ok) throw new Error(account.error || 'Could not load your account.')
       const response = await fetch('/api/wishlist', {
         method: saved ? 'DELETE' : 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
