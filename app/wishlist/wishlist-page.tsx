@@ -6,7 +6,6 @@ import { Heart, ShoppingBag } from 'lucide-react'
 import StoreHeader from '@/components/store-header'
 import ProductCard from '@/components/storefront/product-card'
 import type { Product } from '@/lib/store-products'
-import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 
 export default function WishlistPage({ products }: { products: Product[] }) {
@@ -29,13 +28,15 @@ export default function WishlistPage({ products }: { products: Product[] }) {
             const response = await fetch('/api/account/data', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
             const result = await response.json()
             if (!response.ok) throw new Error(result.error ?? 'Could not load your account.')
-            const userId = result.profile?.user_id
-            if (!userId) throw new Error('Customer profile is not available.')
+            if (!result.profile?.user_id) throw new Error('Customer profile is not available.')
             setSignedIn(true)
-            const { data, error: queryError } = await getSupabaseBrowserClient().from('wishlist_items')
-              .select('product_id').eq('user_id', userId).order('created_at', { ascending: false })
-            if (queryError) throw queryError
-            if (active) setIds((data ?? []).map((row) => row.product_id))
+            const wishlistResponse = await fetch('/api/wishlist', {
+              headers: { Authorization: `Bearer ${token}` },
+              cache: 'no-store',
+            })
+            const wishlist = await wishlistResponse.json()
+            if (!wishlistResponse.ok) throw new Error(wishlist.error ?? 'Could not load your wishlist.')
+            if (active) setIds(wishlist.productIds ?? [])
           } catch (cause) {
             if (active) setError(cause instanceof Error ? cause.message : 'Could not load your wishlist.')
           } finally { if (active) setLoading(false) }
