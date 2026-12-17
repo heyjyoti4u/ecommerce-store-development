@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { Heart } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { getSupabaseBrowserClient } from '@/lib/supabase/client'
 import { getFirebaseAuth } from '@/lib/firebase/client'
 
 export default function WishlistButton({ productId, className = '', onRemoved, showLabel = false }: { productId: string; className?: string; onRemoved?: () => void; showLabel?: boolean }) {
@@ -11,6 +10,7 @@ export default function WishlistButton({ productId, className = '', onRemoved, s
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState(false)
   const [ready, setReady] = useState(false)
+  const [message, setMessage] = useState('')
 
   useEffect(() => {
     let active = true
@@ -18,25 +18,22 @@ export default function WishlistButton({ productId, className = '', onRemoved, s
     void (async () => {
       try {
         const auth = await getFirebaseAuth()
-        unsubscribe = auth.onAuthStateChanged(async (firebaseUser: any) => {
+        unsubscribe = auth.onAuthStateChanged(async (user: any) => {
           if (!active) return
-          if (!firebaseUser) { setSaved(false); setReady(true); return }
+          if (!user) { setSaved(false); setReady(true); return }
           try {
-            const token = await firebaseUser.getIdToken()
-            const response = await fetch('/api/account/data', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+            const token = await user.getIdToken()
+            const response = await fetch('/api/wishlist', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
             const result = await response.json()
-            if (!response.ok) throw new Error(result.error ?? 'Could not load your account.')
-            const userId = result.profile?.user_id
-            if (!userId) throw new Error('Customer profile is not available.')
-            const { data: row, error } = await getSupabaseBrowserClient().from('wishlist_items')
-              .select('product_id').eq('user_id', userId).eq('product_id', productId).maybeSingle()
-            if (error) throw error
-            if (active) setSaved(Boolean(row))
-          } catch {
-            if (active) setSaved(false)
+            if (!response.ok) throw new Error(result.error || 'Wishlist unavailable.')
+            if (active) setSaved((result.productIds as string[]).includes(productId))
+          } catch (cause) {
+            if (active) setMessage(cause instanceof Error ? cause.message : 'Wishlist unavailable.')
           } finally { if (active) setReady(true) }
         })
-      } catch { if (active) setReady(true) }
+      } catch {
+        if (active) { setMessage('Wishlist is temporarily unavailable.'); setReady(true) }
+      }
     })()
     return () => { active = false; unsubscribe?.() }
   }, [productId])
@@ -44,33 +41,30 @@ export default function WishlistButton({ productId, className = '', onRemoved, s
   async function toggleWishlist() {
     if (busy) return
     setBusy(true)
+    setMessage('')
     try {
       const auth = await getFirebaseAuth()
-      const firebaseUser = auth.currentUser
-      if (!firebaseUser) { router.push(`/account?next=${encodeURIComponent('/wishlist')}`); return }
-      const token = await firebaseUser.getIdToken()
-      const accountResponse = await fetch('/api/account/data', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
-      const account = await accountResponse.json()
-      if (!accountResponse.ok) throw new Error(account.error ?? 'Could not load your account.')
-      const userId = account.profile?.user_id
-      if (!userId) throw new Error('Customer profile is not available.')
-      const supabase = getSupabaseBrowserClient()
-      if (saved) {
-        const { error } = await supabase.from('wishlist_items').delete().eq('user_id', userId).eq('product_id', productId)
-        if (error) throw error
-        setSaved(false)
-        onRemoved?.()
-      } else {
-        const { error } = await supabase.from('wishlist_items').insert({ user_id: userId, product_id: productId })
-        if (error) throw error
-        setSaved(true)
-      }
+      const user = auth.currentUser
+      if (!user) { router.push(`/account?next=${encodeURIComponent('/wishlist')}`); return }
+      const token = await user.getIdToken()
+      const response = await fetch('/api/wishlist', {
+        method: saved ? 'DELETE' : 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not update your wishlist.')
+      setSaved(Boolean(result.saved))
+      if (saved) onRemoved?.()
     } catch (cause) {
-      window.alert(cause instanceof Error ? cause.message : 'Could not update your wishlist.')
+      setMessage(cause instanceof Error ? cause.message : 'Could not update your wishlist.')
     } finally { setBusy(false) }
   }
 
-  return <button className={`oro-wishlist-button ${saved ? 'is-saved' : ''} ${className}`} type="button" onClick={() => void toggleWishlist()} disabled={busy || !ready} aria-label={saved ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={saved} title={saved ? 'Remove from wishlist' : 'Add to wishlist'}>
-    <Heart size={17} fill={saved ? 'currentColor' : 'none'} />{showLabel && <span>Wishlist</span>}
-  </button>
+  return <span className="wishlist-control">
+    <button className={`oro-wishlist-button ${saved ? 'is-saved' : ''} ${className}`} type="button" onClick={() => void toggleWishlist()} disabled={busy || !ready} aria-label={saved ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={saved} title={saved ? 'Remove from wishlist' : 'Add to wishlist'}>
+      <Heart size={17} fill={saved ? 'currentColor' : 'none'} />{showLabel && <span>Wishlist</span>}
+    </button>
+    {message && <span className="wishlist-inline-message" role="status">{message}</span>}
+  </span>
 }
