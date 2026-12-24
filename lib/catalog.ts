@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import type { Product } from '@/lib/store-products'
 import { freeGiftIds } from '@/lib/promotions'
@@ -31,16 +32,13 @@ function toOptions(value: unknown): string[] {
   return []
 }
 
-export async function getCatalog({ badge }: { badge?: string } = {}): Promise<Product[]> {
+/** Cached per request, so page metadata and page body share one database read. */
+export const getCatalog = cache(async (): Promise<Product[]> => {
   const db = getServerSupabase()
   const baseColumns = 'id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,gallery_images,active'
   const extendedColumns = baseColumns.replace(',active', ',fit_type,fabric,fabric_gsm,size_chart,active')
 
-  const loadProducts = (columns: string) => {
-    const query = db.from('products').select(columns).eq('active', true)
-    if (badge) query.eq('badge', badge)
-    return query.order('created_at', { ascending: false })
-  }
+  const loadProducts = (columns: string) => db.from('products').select(columns).eq('active', true).order('created_at', { ascending: false })
 
   const [initialResult, inventoryResult] = await Promise.all([
     loadProducts(extendedColumns),
@@ -91,9 +89,9 @@ export async function getCatalog({ badge }: { badge?: string } = {}): Promise<Pr
     sizeChart: Array.isArray(row.size_chart) ? row.size_chart : [],
     inventory: Object.fromEntries(stock.entries().filter(([key]) => key.startsWith(row.id + '||')).map(([key, value]) => [key.slice(row.id.length + 2), value])),
   })) as Product[]
-}
+})
 
 export async function getProduct(slug: string) {
-  const catalog=await getCatalog()
-  return catalog.find((product)=>product.id===slug)
+  const catalog = await getCatalog()
+  return catalog.find((product) => product.id === slug)
 }

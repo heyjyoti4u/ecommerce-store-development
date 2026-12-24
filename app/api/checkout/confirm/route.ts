@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
+import { refundCancelledOrder } from '@/lib/refunds'
 
 export const runtime = 'nodejs'
 
@@ -21,7 +22,6 @@ export async function POST(request: Request) {
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
   catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 }) }
 
-
   try {
     const service = getSupabaseServiceClient()
     const { data: profile, error: profileError } = await service.from('customer_profiles')
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       .select('id,order_id,razorpay_order_id').eq('razorpay_order_id', razorpay_order_id).maybeSingle()
     if (attemptError || !attempt || attempt.razorpay_order_id !== razorpay_order_id) return NextResponse.json({ error: 'Payment attempt was not found.' }, { status: 404 })
     const { data: order, error: orderError } = await service.from('orders')
-      .select('id,order_number,total,customer_id,payment_status,razorpay_order_id')
+      .select('id,order_number,total,customer_id,status,payment_status,razorpay_order_id')
       .eq('id', attempt.order_id).maybeSingle()
     if (orderError || !order || order.razorpay_order_id !== razorpay_order_id) return NextResponse.json({ error: 'Order was not found.' }, { status: 404 })
     if (profile.id !== order.customer_id) return NextResponse.json({ error: 'This payment does not belong to your account.' }, { status: 403 })
@@ -47,6 +47,10 @@ export async function POST(request: Request) {
     if (payment.order_id !== order.razorpay_order_id || payment.currency !== 'INR') return NextResponse.json({ error: 'Payment does not match this order.' }, { status: 409 })
     if (payment.status !== 'captured') return NextResponse.json({ state: 'pending', message: 'Your payment is not captured yet. Please check again shortly.' }, { status: 202 })
     if (payment.amount !== Math.round(Number(order.total) * 100)) return NextResponse.json({ error: 'Payment amount does not match the order total.' }, { status: 409 })
+    if (order.status === 'cancelled') {
+      await refundCancelledOrder(order, razorpay_payment_id)
+      return NextResponse.json({ error: 'This order had already been cancelled, so your payment is being refunded to you.' }, { status: 409 })
+    }
 
     const { data, error } = await service.rpc('confirm_account_payment', {
       p_user_id: profile.user_id, p_order_id: order.id, p_attempt_id: attempt.id,
@@ -59,6 +63,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ state: 'paid', orderNumber: data.order_number, total: Number(data.total), currency: 'INR' })
   } catch (cause) {
     console.error('[checkout] Razorpay verification failed:', cause instanceof Error ? cause.message : 'Unknown error')
-    return NextResponse.json({ error: cause instanceof Error ? cause.message : 'Could not verify payment.' }, { status: 503 })
+    return NextResponse.json({ error: 'We could not verify the payment yet. Please do not pay again; check your order history shortly.' }, { status: 503 })
   }
 }

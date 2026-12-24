@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
+import { siteUrl } from '@/lib/site'
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://oro.store'
 
 export default function robots(): MetadataRoute.Robots {
   return {

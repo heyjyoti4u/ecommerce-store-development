@@ -1,7 +1,9 @@
 import type { MetadataRoute } from 'next'
+import { siteUrl } from '@/lib/site'
 import { getCatalog } from '@/lib/catalog'
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://oro.store'
+
+export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()

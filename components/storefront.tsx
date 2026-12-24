@@ -2,16 +2,13 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Heart, Menu, Minus, Play, Plus, Search, ShoppingBag, Sparkles, Truck, X } from 'lucide-react'
-import { formatPrice, getProductImages, type Product } from '@/lib/store-products'
-import { discountPercent, FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
-import { cartKey, useCart } from '@/components/storefront/cart-store'
-import { isVariantAvailable } from '@/components/storefront/stock'
-import { getColorSwatch } from '@/lib/color-swatches'
+import { useMemo, useState, type FormEvent } from 'react'
+import { ArrowRight, ArrowUpRight, Check, Heart, Play, Sparkles, Truck } from 'lucide-react'
+import type { Product } from '@/lib/store-products'
 import StoreHeader from '@/components/store-header'
+import ProductCard from '@/components/storefront/product-card'
 import InstallAppButton from '@/components/storefront/install-app-button'
-import { useRouter } from 'next/navigation'
+
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
 const reelPreviews = [
   { image: '/product-linen-dress.png', alt: 'Ivory linen dress styled for an everyday outing', title: 'The easy outfit, on repeat' },
@@ -19,71 +16,43 @@ const reelPreviews = [
   { image: '/product-poplin-shirt.png', alt: 'Relaxed white cotton shirt with a soft drape', title: 'A softer kind of staple' },
 ]
 
+const isBestseller = (product: Product) => /^best[ -]?sellers?$/i.test(product.badge?.trim() ?? '')
+
 export default function Storefront({ products }: { products: Product[] }) {
   const [category, setCategory] = useState('Everything')
-  const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<Product | null>(null)
-  const [selectedSize, setSelectedSize] = useState('')
-  const [selectedColor, setSelectedColor] = useState('')
-  const [homeColors, setHomeColors] = useState<Record<string, string>>({})
-  const router = useRouter()
-  const { items: cart, count: itemCount, subtotal, add, setQuantity, openDrawer } = useCart()
-  const [cartOpen, setCartOpen] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [openMobileCategory, setOpenMobileCategory] = useState('')
+  const [email, setEmail] = useState('')
+  const [subscribing, setSubscribing] = useState(false)
+  const [newsletterMessage, setNewsletterMessage] = useState('')
 
-  const visibleProducts = useMemo(() => products.filter((product) => {
-    const matchesCategory = category === 'Everything' || product.category === category
-    const matchesQuery = `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase())
-    return product.badge?.trim().toLowerCase() === 'bestsellers' && matchesCategory && matchesQuery
-  }).slice(0, 4), [products, category, query])
-  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : FREE_SHIPPING_FEE
-
-  function showNotice(message: string) {
-    setNotice(message)
-    window.setTimeout(() => setNotice(''), 2200)
-  }
-
-  function openProduct(product: Product) {
-    if (window.matchMedia('(max-width: 620px)').matches) {
-      router.push(`/products/${product.id}`)
-      return
-    }
-    setSelected(product)
-    setSelectedSize(product.sizes[0])
-    setSelectedColor(homeColors[product.id] ?? product.colors[0])
-  }
-
-  function addToCart(product: Product, size: string, color: string) {
-    if (!isVariantAvailable(product, size, color)) { showNotice('This variant is out of stock'); return }
-    add(product, size, color)
-    setSelected(null)
-    openDrawer()
-    showNotice('Added to your bag')
-  }
-
-  function updateQuantity(index: number, change: number) {
-    const item = cart[index]
-    if (item) setQuantity(cartKey(item), item.quantity + change)
-  }
-
-  function startCheckout() {
-    setCartOpen(false)
-    router.push('/checkout')
-  }
+  // Bestsellers first; other pieces fill the row when there are fewer than four.
+  const visibleProducts = useMemo(() => products
+    .filter((product) => category === 'Everything' || product.category === category)
+    .sort((a, b) => Number(isBestseller(b)) - Number(isBestseller(a)))
+    .slice(0, 4), [products, category])
 
   function jumpToShop(nextCategory?: string) {
     if (nextCategory) setCategory(nextCategory)
-    setMenuOpen(false)
     document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  async function subscribe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSubscribing(true)
+    setNewsletterMessage('')
+    try {
+      const response = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || 'We could not add you just now.')
+      setEmail('')
+      setNewsletterMessage('You’re on the list. Keep an eye on your inbox.')
+    } catch (cause) {
+      setNewsletterMessage(cause instanceof Error ? cause.message : 'We could not add you just now.')
+    } finally { setSubscribing(false) }
   }
 
   return (
     <main>
       <StoreHeader />
-
 
       <section id="top" className="hero" aria-label="New season collection">
         <Image className="hero-img" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2400&q=88" alt="A vibrant street-style fashion portrait in natural light" fill priority sizes="100vw" />
@@ -106,30 +75,13 @@ export default function Storefront({ products }: { products: Product[] }) {
           <div><span className="section-kicker">A wardrobe, thoughtfully edited</span><h2 className="section-title">Meet your new regulars.</h2><p className="section-intro">A few good things to wear, carry, and keep close. Made for your real life, not just your saved folder.</p></div>
           <a className="text-link" href="#story">A note on the details <ArrowUpRight size={13} /></a>
         </div>
-        {searchOpen && <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 19, borderBottom: '1px solid #deddd4', maxWidth: 350 }}><Search size={15} /><input aria-label="Search collection" placeholder="Try ‘linen’ or ‘bag’…" value={query} onChange={(event) => setQuery(event.target.value)} style={{ flex: 1, border: 0, outline: 0, background: 'transparent', padding: '12px 0', fontSize: 11 }} /><button className="close-button" aria-label="Clear search" onClick={() => { setQuery(''); setSearchOpen(false) }}><X size={14} /></button></div>}
         <div className="category-row" role="group" aria-label="Filter by category">
           {categories.map((item) => <button key={item} type="button" className={`category-chip ${category === item ? 'is-active' : ''}`} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
         </div>
         <div className="product-grid">
-          {visibleProducts.map((product) => {
-            const cardColor = homeColors[product.id] ?? product.colors[0]
-            const cardImages = getProductImages(product, cardColor)
-            const salePercent = discountPercent(product.price, product.oldPrice)
-            return <article className="product-card" key={product.id}>
-              <div className="product-photo-wrap">
-                <button type="button" className="product-photo" aria-label={`View ${product.name} in ${cardColor}`} onClick={() => openProduct(product)}>
-                  {salePercent > 0 ? <span className="product-badge sale-badge">SALE · {salePercent}% OFF</span> : product.badge && <span className="product-badge">{product.badge}</span>}
-                  <img className="product-image-primary" src={cardImages[0] ?? product.image} alt={`${product.name} in ${cardColor}`} loading="lazy" />
-                  {cardImages[1] && <img className="product-image-hover" src={cardImages[1]} alt="" aria-hidden="true" loading="lazy" />}
-                </button>
-                <button type="button" className="product-add" aria-label={`Quick add ${product.name} in ${cardColor}`} disabled={!isVariantAvailable(product, product.sizes[0], cardColor)} onClick={() => addToCart(product, product.sizes[0], cardColor)}><Plus size={17} /></button>
-              </div>
-              <div className="product-info"><button type="button" style={{ border: 0, background: 'none', textAlign: 'left', padding: 0 }} onClick={() => openProduct(product)}><div className="product-name">{product.name}</div><div className="product-category">{product.category}</div></button><div className={`price ${salePercent > 0 ? 'price-on-sale' : ''}`}>{formatPrice(product.price)}{product.oldPrice && <span className="old-price">{formatPrice(product.oldPrice)}</span>}</div></div>
-              <div className="collection-swatches" role="group" aria-label={`Choose a colour for ${product.name}`}>{product.colors.map((color) => <button key={color} type="button" className={`color-dot collection-swatch ${cardColor === color ? 'is-selected' : ''}`} aria-label={color} aria-pressed={cardColor === color} title={color} style={{ background: getColorSwatch(color) }} onClick={() => setHomeColors((current) => ({ ...current, [product.id]: color }))} />)}<span className="selected-color-name">{cardColor}</span></div>
-            </article>
-          })}
+          {visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
-        {visibleProducts.length === 0 && <p style={{ padding: '32px 0', color: '#77786f', fontSize: 12 }}>Nothing in this edit just yet. Try another search.</p>}
+        {visibleProducts.length === 0 && <p className="catalog-empty">New pieces are on their way. <Link className="text-link" href="/products">See the whole collection</Link></p>}
       </section>
 
       <section className="home-sale-callout" aria-label="Shop the ORO sale">
@@ -170,14 +122,8 @@ export default function Storefront({ products }: { products: Product[] }) {
           ))}
         </div>
       </section>
-      <section className="newsletter"><h2>Letters, not noise.</h2><p>A first look at new things, little notes from us, and 10% off your first order.</p><form className="newsletter-form" onSubmit={(event) => { event.preventDefault(); showNotice('You’re on the list. Keep an eye on your inbox.'); (event.currentTarget.elements.namedItem('newsletter-email') as HTMLInputElement).value = '' }}><input name="newsletter-email" type="email" required aria-label="Email address" placeholder="Your email address" /><button type="submit">Count me in <ArrowRight size={13} /></button></form></section>
-      <footer className="footer"><div className="footer-top"><div><a className="footer-brand serif" href="#top">ORO</a><p className="footer-note">Thoughtful clothes and little extras for wherever the day takes you. From India, with a little love.</p><InstallAppButton /></div><div className="footer-col"><h3>Find your way</h3><a href="#shop">Shop all</a><a href="#shop" onClick={() => setCategory('Clothing')}>Clothing</a><a href="#shop" onClick={() => setCategory('Bags')}>Bags & carry</a><a href="#shop" onClick={() => setCategory('Accessories')}>The little extras</a></div><div className="footer-col"><h3>Here to help</h3><a href="mailto:hello@oro.store">Get in touch</a><a href="#footer">Shipping & returns</a><a href="#footer">Size guide</a></div><div className="footer-col"><h3>The fine print</h3><a href="#footer">Privacy policy</a><a href="#footer">Terms of service</a><a href="#footer">Instagram ↗</a></div></div><div id="footer" className="footer-bottom"><span>© 2026 ORO STUDIO. MADE TO BE WORN.</span><span>India · INR ₹</span></div></footer>
-
-      {selected && <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelected(null) }}><section className="dialog" role="dialog" aria-modal="true" aria-labelledby="product-dialog-title"><button className="dialog-close" type="button" aria-label="Close product details" onClick={() => setSelected(null)}><X size={17} /></button><div className="dialog-photo"><img src={getProductImages(selected, selectedColor)[0] ?? selected.image} alt={`${selected.name} in ${selectedColor}`} /></div><div className="dialog-details"><span className="section-kicker">{selected.category} · Made to wear on repeat</span><h2 id="product-dialog-title">{selected.name}</h2><div className="dialog-price">{formatPrice(selected.price)}{selected.oldPrice && <s>{formatPrice(selected.oldPrice)}</s>}</div><p className="dialog-description">{selected.description}</p><span className="option-label">Colour · {selectedColor}</span><div className="option-row">{selected.colors.map((color, index) => <button key={color} type="button" aria-label={`Choose ${color}`} aria-pressed={selectedColor === color} className={`color-dot option-color ${selectedColor === color ? 'selected' : ''}`} style={{ width: 22, height: 22, background: color.toLowerCase() === 'black' || color.toLowerCase() === 'ink' ? '#252722' : color.toLowerCase() === 'gold' ? '#c6a45e' : ['#d8c9ad','#9ca28e','#faf9f4'][index % 3] }} onClick={() => setSelectedColor(color)} />)}</div><span className="option-label" style={{ marginTop: 20 }}>Size · <span style={{ textTransform: 'none', letterSpacing: 0 }}>{selectedSize}</span></span><div className="option-row">{selected.sizes.map((size) => <button key={size} type="button" aria-pressed={selectedSize === size} className={`option-button ${selectedSize === size ? 'selected' : ''}`} onClick={() => setSelectedSize(size)}>{size}</button>)}</div>{!isVariantAvailable(selected, selectedSize, selectedColor) && <p className="detail-note" role="status">This variant is currently out of stock.</p>}<button type="button" className="button-dark full-width" disabled={!isVariantAvailable(selected, selectedSize, selectedColor)} onClick={() => addToCart(selected, selectedSize, selectedColor)}>Add to bag · {formatPrice(selected.price)} <ShoppingBag size={14} /></button><a className="text-link dialog-detail-link" href={`/products/${selected.id}`}>View full details <ArrowRight size={13} /></a><p style={{ fontSize: 9, color: '#82847b', lineHeight: 1.7, marginTop: 14 }}>Complimentary shipping at ₹699+. Choose a free gift at ₹999+. Easy 7-day returns.</p></div></section></div>}
-
-      {cartOpen && <div className="overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false) }}><aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="bag-title"><div className="drawer-head"><h2 id="bag-title">Your bag <span style={{ color: '#85867d', fontSize: 14 }}>({itemCount})</span></h2><button className="close-button" type="button" aria-label="Close bag" onClick={() => setCartOpen(false)}><X size={18} /></button></div><div className="drawer-body">{cart.length === 0 ? <div className="empty-cart"><ShoppingBag size={25} strokeWidth={1.2} /><h3>A little room for good things.</h3><p>Your bag is waiting for its first favorite.</p><button className="button-dark" type="button" onClick={() => { setCartOpen(false); jumpToShop() }}>Find something lovely <ArrowRight size={14} /></button></div> : cart.map((item, index) => <div className="cart-line" key={`${item.product.id}-${item.size}-${item.color}`}><img src={item.product.image} alt={item.product.alt} /><div><h3>{item.product.name}</h3><p>{item.color} · {item.size}</p><div className="quantity-control"><button aria-label="Decrease quantity" onClick={() => updateQuantity(index, -1)}><Minus size={12} /></button><span>{item.quantity}</span><button aria-label="Increase quantity" onClick={() => updateQuantity(index, 1)}><Plus size={12} /></button></div><button className="remove-link" onClick={() => updateQuantity(index, -item.quantity)}>Remove</button></div><span className="cart-line-price">{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{cart.length > 0 && <div className="cart-summary"><div className="cart-subtotal"><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div><p className="cart-shipping">{shipping === 0 ? 'Complimentary shipping included.' : `Shipping ${formatPrice(shipping)} · Free over ₹699`}</p><button className="button-dark full-width" onClick={startCheckout}>Continue to checkout <ArrowRight size={14} /></button><p className="checkout-note">Taxes included. Shipping calculated at checkout.</p></div>}</aside></div>}
-
-      {notice && <div className="notice" role="status">{notice}</div>}
+      <section className="newsletter"><h2>Letters, not noise.</h2><p>A first look at new things and little notes from us.</p><form className="newsletter-form" onSubmit={subscribe}><input name="newsletter-email" type="email" required autoComplete="email" aria-label="Email address" placeholder="Your email address" value={email} onChange={(event) => setEmail(event.target.value)} /><button type="submit" disabled={subscribing}>{subscribing ? 'Adding…' : 'Count me in'} <ArrowRight size={13} /></button></form>{newsletterMessage && <p role="status">{newsletterMessage}</p>}</section>
+      <footer className="footer"><div className="footer-top"><div><a className="footer-brand serif" href="#top">ORO</a><p className="footer-note">Thoughtful clothes and little extras for wherever the day takes you. From India, with a little love.</p><InstallAppButton /></div><div className="footer-col"><h3>Find your way</h3><Link href="/products">Shop all</Link><Link href="/products?category=Clothing">Clothing</Link><Link href="/products?category=Bags">Bags &amp; carry</Link><Link href="/products?category=Accessories">The little extras</Link></div><div className="footer-col"><h3>Here to help</h3><a href="mailto:hello@oro.store">Get in touch</a><Link href="/shipping">Shipping &amp; returns</Link><Link href="/account">Your orders</Link></div><div className="footer-col"><h3>About</h3><Link href="/about">Our story</Link><Link href="/sale">Sale</Link></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} ORO STUDIO. MADE TO BE WORN.</span><span>India · INR ₹</span></div></footer>
     </main>
   )
 }

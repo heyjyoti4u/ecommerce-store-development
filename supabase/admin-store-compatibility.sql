@@ -39,6 +39,19 @@ begin
     end;
     insert into public.order_status_history(order_id, old_status, new_status, note, changed_by)
     values (new.id, old.status, new.status, v_note, auth.uid());
+  end if;
+  return new;
+end;
+$$;
+
+-- Workflow timestamps must be set BEFORE the row is written; an AFTER trigger cannot change NEW.
+create or replace function public.stamp_order_status_dates()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.status is distinct from old.status then
     if new.status = 'confirmed' then new.accepted_at := coalesce(new.accepted_at, now()); end if;
     if new.status = 'processing' then new.processing_at := coalesce(new.processing_at, now()); end if;
     if new.status = 'shipped' then new.shipped_at := coalesce(new.shipped_at, now()); end if;
@@ -47,3 +60,7 @@ begin
   return new;
 end;
 $$;
+drop trigger if exists orders_stamp_status_dates on public.orders;
+create trigger orders_stamp_status_dates
+before update of status on public.orders
+for each row execute function public.stamp_order_status_dates();

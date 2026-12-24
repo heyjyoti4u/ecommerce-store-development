@@ -16,7 +16,7 @@ function loadScript(src: string) {
     script.src = src
     script.async = true
     script.onload = () => { script.dataset.loaded = 'true'; resolve() }
-    script.onerror = () => reject(new Error('Firebase SDK could not be loaded. Check your network and try again.'))
+    script.onerror = () => { script.remove(); reject(new Error('Firebase SDK could not be loaded. Check your network and try again.')) }
     if (!existing) document.head.appendChild(script)
   })
 }
@@ -38,7 +38,10 @@ export async function getFirebaseAuth(): Promise<any> {
     const firebase = window.firebase
     if (!firebase.apps.length) firebase.initializeApp(config)
     return firebase.auth()
-  })()
+  })().catch((cause) => {
+    loading = null // allow a retry after a network failure
+    throw cause
+  })
   return loading
 }
 
@@ -67,4 +70,15 @@ export function getFirebaseEmailErrorMessage(cause: unknown, action: 'verificati
     return `Firebase returned an invalid response while sending the ${label} email. Check Firebase Authentication > Templates, then try again.`
   }
   return `Firebase could not send the ${label} email${error?.code ? ` (${error.code})` : ''}. Check the Firebase Authentication email template and try again.`
+}
+
+/** Plain-language text for sign-in and sign-up failures. */
+export function getFirebaseAuthErrorMessage(cause: unknown, fallback: string) {
+  const code = (cause as { code?: string } | null)?.code
+  if (code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'That email and password do not match. Try again or reset your password.'
+  if (code === 'auth/email-already-in-use') return 'An account already exists for this email. Sign in instead.'
+  if (code === 'auth/weak-password') return 'Choose a stronger password with at least 8 characters.'
+  if (code === 'auth/too-many-requests') return 'Too many attempts. Wait a few minutes and try again.'
+  if (code === 'auth/network-request-failed') return 'Check your connection and try again.'
+  return fallback
 }

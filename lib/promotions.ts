@@ -1,4 +1,4 @@
-import type { Product } from '@/lib/store-products'
+import type { Product } from './store-products'
 
 export const FREE_SHIPPING_THRESHOLD = 699
 export const FREE_SHIPPING_FEE = 150
@@ -52,6 +52,10 @@ export const freeGifts: Product[] = [
 ]
 
 export const freeGiftIds = new Set(freeGifts.map((gift) => gift.id))
+
+export function shippingFor(subtotal: number) {
+  return subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FREE_SHIPPING_FEE
+}
 
 export function discountPercent(price: number, oldPrice?: number) {
   if (!oldPrice || oldPrice <= price) return 0

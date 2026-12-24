@@ -8,7 +8,7 @@ import StoreHeader from '@/components/store-header'
 import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
 import { getFirebaseAuth, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
-import { FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
+import { shippingFor } from '@/lib/promotions'
 
 declare global {
   interface Window {
@@ -21,13 +21,45 @@ type RazorpayCheckoutResponse = { razorpay_order_id: string; razorpay_payment_id
 const emptyForm: CheckoutFields = { name: '', email: '', phone: '', address: '', address2: '', city: '', state: '', postal: '' }
 const digitsOnly = (value: string) => value.replace(/\D/g, '').slice(-10)
 
+type Attempt = { signature: string; key: string; orderId?: string }
+const ATTEMPT_KEY = 'oro-checkout-attempt'
+
+function readAttempt(): Attempt | null {
+  try { return JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) ?? 'null') as Attempt | null } catch { return null }
+}
+function writeAttempt(attempt: Attempt | null) {
+  try {
+    if (attempt) sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify(attempt))
+    else sessionStorage.removeItem(ATTEMPT_KEY)
+  } catch { /* storage may be disabled; the server still validates every order */ }
+}
+
+/** The order request remembered in an attempt's signature. */
+function attemptContents(attempt: Attempt | null) {
+  if (!attempt) return null
+  try {
+    const [paymentMethod, items] = JSON.parse(attempt.signature) as [string, Array<{ product_id: string; size: string; color: string; quantity: number }>]
+    return { paymentMethod, items }
+  } catch { return null }
+}
+
+function loadRazorpay() {
+  return new Promise<void>((resolve, reject) => {
+    if (window.Razorpay) return resolve()
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.async = true
+    script.onload = () => resolve()
+    script.onerror = () => { script.remove(); reject(new Error('Could not load Razorpay checkout. Please check your connection.')) }
+    document.body.appendChild(script)
+  })
+}
+
 type PostalLookupResponse = { Status?: string; Message?: string; PostOffice?: Array<{ Name?: string; District?: string; State?: string; Country?: string; DeliveryStatus?: string; Pincode?: string }> | null }
-
-
 
 export default function CheckoutPage() {
   const router = useRouter()
-  const { items, subtotal, clear, selectedGift } = useCart()
+  const { hydrated, items, subtotal, clear, remove, refresh, selectGift, selectedGift } = useCart()
   const [form, setForm] = useState(emptyForm)
   const [user, setUser] = useState<any>(null)
   const [verificationPending, setVerificationPending] = useState(false)
@@ -38,9 +70,13 @@ export default function CheckoutPage() {
   const pinRequestId = useRef(0)
   const [saving, setSaving] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'upi'>('cod')
-  const [cancelledOrderId, setCancelledOrderId] = useState('')
-  const [releasingCancelledOrder, setReleasingCancelledOrder] = useState(false)
-  const idempotencyKey = useRef<{ method: 'cod' | 'upi'; key: string } | null>(null)
+  // An online order that was saved but not paid yet. It holds stock until paid or cancelled.
+  const [pendingOrderId, setPendingOrderId] = useState('')
+  const [cancellingPending, setCancellingPending] = useState(false)
+
+  const [resuming, setResuming] = useState(false)
+  const [notice, setNotice] = useState('')
+  const checkedPending = useRef(false)
 
   useEffect(() => {
     let active = true
@@ -55,13 +91,6 @@ export default function CheckoutPage() {
           setVerificationPending(Boolean(currentUser?.email && !currentUser.emailVerified))
           const savedCheckout = sessionStorage.getItem('oro-checkout-details')
           if (savedCheckout) { try { setForm(JSON.parse(savedCheckout)); } catch { sessionStorage.removeItem('oro-checkout-details') } }
-          const paymentWasCancelled = new URLSearchParams(window.location.search).get('payment') === 'cancelled'
-          const cancelledOrder = new URLSearchParams(window.location.search).get('order')
-          if (paymentWasCancelled) {
-            setPaymentMethod('upi')
-            setCancelledOrderId(cancelledOrder ?? '')
-            setError('Your UPI payment was not completed. Your bag is still saved; release the pending order before retrying.')
-          }
           if (!currentUser || !currentUser.emailVerified) { setAuthLoading(false); return }
           try {
             const token = await currentUser.getIdToken()
@@ -130,7 +159,7 @@ export default function CheckoutPage() {
     else pinRequestId.current += 1
   }
 
-  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : FREE_SHIPPING_FEE
+  const shipping = shippingFor(subtotal)
 
   useEffect(() => {
     if (!user?.email || user.emailVerified) return
@@ -162,25 +191,126 @@ export default function CheckoutPage() {
   }, [user?.uid, user?.emailVerified])
 
 
-  async function releaseCancelledOrder() {
-    if (!user || !cancelledOrderId || releasingCancelledOrder) return
-    setReleasingCancelledOrder(true)
+  // Forget a remembered order that was paid, and take what it covered out of the bag.
+  function settlePaidAttempt(message: string) {
+    for (const line of attemptContents(readAttempt())?.items ?? []) remove(`${line.product_id}:${line.size}:${line.color}`)
+    selectGift(null)
+    writeAttempt(null)
+    setPendingOrderId('')
+    setError('')
+    setNotice(message)
+  }
+
+  // An order remembered from before a reload may since have been paid or cancelled.
+  useEffect(() => {
+    if (!hydrated || !user?.emailVerified || checkedPending.current) return
+    checkedPending.current = true
+    const orderId = readAttempt()?.orderId
+    if (!orderId) return
+    void (async () => {
+      try {
+        const response = await fetch(`/api/orders/pending?id=${encodeURIComponent(orderId)}`, { headers: { Authorization: `Bearer ${await user.getIdToken()}` }, cache: 'no-store' })
+        const result = await response.json()
+        // If the check fails, still offer the controls: the server refuses to cancel a paid order.
+        if (!response.ok || result.state === 'unpaid') setPendingOrderId(orderId)
+        else if (result.state === 'paid') settlePaidAttempt(`We received your payment for order ${result.orderNumber}.`)
+        else { writeAttempt(null); setPendingOrderId('') }
+      } catch {
+        setPendingOrderId(orderId)
+      }
+    })()
+  }, [hydrated, user])
+
+  async function cancelPendingOrder() {
+    if (!user || !pendingOrderId || cancellingPending) return
+    setCancellingPending(true)
     try {
       const token = await user.getIdToken()
-      if (!token) throw new Error('Sign in again to release the pending order.')
       const response = await fetch('/api/orders/cancel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ orderId: cancelledOrderId, reason: 'UPI checkout was cancelled' }),
+        body: JSON.stringify({ orderId: pendingOrderId, reason: 'Online payment was not completed', onlyIfUnpaid: true }),
       })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error ?? 'Could not release the pending order.')
-      setCancelledOrderId('')
-      setError('Pending UPI order released. Your bag is saved; you can retry UPI or choose cash on delivery.')
+      if (result.code === 'order_paid') return settlePaidAttempt(result.error)
+      if (!response.ok) throw new Error(result.error ?? 'Could not cancel the pending order.')
+      writeAttempt(null)
+      setPendingOrderId('')
+      setError(result.paymentStatus === 'refunded' || result.paymentStatus === 'refund_pending'
+        ? 'That order had been paid, so it was cancelled and your money is being refunded.'
+        : 'Pending order cancelled. Your bag is saved; you can order again.')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not release the pending order.')
+      setError(cause instanceof Error ? cause.message : 'Could not cancel the pending order.')
     } finally {
-      setReleasingCancelledOrder(false)
+      setCancellingPending(false)
+    }
+  }
+
+  async function openPayment(result: any, attempt: Attempt, activeUser: any) {
+    if (!result.keyId || !result.razorpayOrderId) throw new Error('Online payment is not available right now. Please choose cash on delivery.')
+    writeAttempt({ ...attempt, orderId: result.orderId })
+    setPendingOrderId(result.orderId)
+    await loadRazorpay()
+    if (!window.Razorpay) throw new Error('Razorpay checkout did not initialise.')
+    const checkout = new window.Razorpay({
+      key: result.keyId,
+      order_id: result.razorpayOrderId,
+      amount: result.amount,
+      currency: 'INR',
+      name: 'ORO',
+      description: `Order ${result.orderNumber}`,
+      prefill: { name: result.customer.name, email: result.customer.email, contact: result.customer.phone },
+      notes: { order_number: result.orderNumber },
+      theme: { color: '#24382f' },
+      modal: { ondismiss: () => setError('Payment window closed. Resume the payment or cancel the unpaid order below.') },
+      handler: async (payment: RazorpayCheckoutResponse) => {
+        try {
+          const verify = await fetch('/api/checkout/confirm', {
+            method: 'POST',
+            // Fetched again: paying can outlast the token used to create the order.
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await activeUser.getIdToken()}` },
+            body: JSON.stringify(payment),
+          })
+          const verified = await verify.json()
+          if (!verify.ok || verified.state !== 'paid') throw new Error(verified.error ?? verified.message ?? 'Payment verification is pending. Please check your order status.')
+          settlePaidAttempt('')
+          router.push(`/order-confirmation?order=${encodeURIComponent(verified.orderNumber)}&total=${encodeURIComponent(String(verified.total))}&paid=1`)
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : 'Payment was received but could not yet be verified. Please do not pay again; check your order history.')
+        }
+      },
+    })
+    checkout.on('payment.failed', (failure) => setError(failure.error?.description ?? 'Payment failed. You can try again.'))
+    checkout.open()
+  }
+
+  function deliveryDetails() {
+    return { ...form, phone: digitsOnly(form.phone), address: [form.address.trim(), form.address2.trim()].filter(Boolean).join('\n') }
+  }
+
+  // Sends the remembered request again, so it works even if the bag has since changed
+  // (the order's own stock hold can remove its last units from the bag).
+  async function resumePayment() {
+    const attempt = readAttempt()
+    const contents = attemptContents(attempt)
+    if (!user || !attempt || !contents || resuming) return
+    setResuming(true)
+    setError('')
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+        body: JSON.stringify({ customer: deliveryDetails(), paymentMethod: contents.paymentMethod, items: contents.items, idempotencyKey: attempt.key }),
+      })
+      const result = await response.json()
+      if (result.code === 'order_paid') return settlePaidAttempt(result.error)
+      if (result.code === 'order_cancelled') { writeAttempt(null); setPendingOrderId('') }
+      if (!response.ok) throw new Error(result.error ?? 'Could not resume the payment.')
+      await openPayment(result, attempt, user)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not resume the payment.')
+    } finally {
+      setResuming(false)
     }
   }
 
@@ -218,77 +348,43 @@ export default function CheckoutPage() {
       }
       const token = await activeUser.getIdToken()
       if (!token) throw new Error('Please sign in again before placing the order.')
-      if (!idempotencyKey.current || idempotencyKey.current.method !== paymentMethod) {
-        idempotencyKey.current = { method: paymentMethod, key: crypto.randomUUID() }
+      const order = {
+        customer: deliveryDetails(),
+        paymentMethod,
+        items: [
+          ...items.map(({ product, size, color, quantity }) => ({ product_id: product.id, size, color, quantity })),
+          ...(selectedGift ? [{ product_id: selectedGift.id, size: selectedGift.sizes[0], color: selectedGift.colors[0], quantity: 1 }] : []),
+        ],
       }
+      // The same request key is reused only for the same order, so a double submit
+      // cannot create two orders and an edited bag is never charged the old amount.
+      const signature = JSON.stringify([paymentMethod, order.items])
+      let attempt = readAttempt()
+      if (attempt?.orderId && attempt.signature !== signature) {
+        setPendingOrderId(attempt.orderId)
+        throw new Error('You have an unpaid online order. Cancel it below before placing a different one.')
+      }
+      if (!attempt || attempt.signature !== signature) attempt = { signature, key: crypto.randomUUID() }
+      writeAttempt(attempt)
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          customer: { ...form, phone: digitsOnly(form.phone), address: [form.address.trim(), form.address2.trim()].filter(Boolean).join('\n') },
-          paymentMethod,
-          idempotencyKey: idempotencyKey.current.key,
-          items: [
-            ...items.map(({ product, size, color, quantity }) => ({ product_id: product.id, size, color, quantity })),
-            ...(selectedGift ? [{ product_id: selectedGift.id, size: selectedGift.sizes[0], color: selectedGift.colors[0], quantity: 1 }] : []),
-          ],
-        }),
+        body: JSON.stringify({ ...order, idempotencyKey: attempt.key, expectedTotal: subtotal + shipping }),
       })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error ?? 'We could not save your order. Please try again.')
+      if (!response.ok) {
+        if (result.code === 'order_cancelled') { writeAttempt(null); setPendingOrderId('') }
+        if (result.code === 'order_paid') return settlePaidAttempt(result.error)
+        if (result.code === 'price_changed') refresh()
+        // The order can be saved even when the payment step fails; remember it.
+        if (result.orderId) { writeAttempt({ ...attempt, orderId: result.orderId }); setPendingOrderId(result.orderId) }
+        throw new Error(result.error ?? 'We could not save your order. Please try again.')
+      }
       if (paymentMethod === 'upi') {
-        if (!result.keyId || !result.razorpayOrderId) throw new Error('Razorpay checkout is not configured. Please try COD or contact support.')
-        const loadRazorpay = () => new Promise<void>((resolve, reject) => {
-          if (window.Razorpay) return resolve()
-          const existing = document.querySelector<HTMLScriptElement>('script[data-razorpay-checkout]')
-          if (existing) {
-            existing.addEventListener('load', () => resolve(), { once: true })
-            existing.addEventListener('error', () => reject(new Error('Could not load Razorpay checkout.')), { once: true })
-            return
-          }
-          const script = document.createElement('script')
-          script.src = 'https://checkout.razorpay.com/v1/checkout.js'
-          script.async = true
-          script.dataset.razorpayCheckout = 'true'
-          script.onload = () => resolve()
-          script.onerror = () => reject(new Error('Could not load Razorpay checkout. Please check your connection.'))
-          document.body.appendChild(script)
-        })
-        await loadRazorpay()
-        if (!window.Razorpay) throw new Error('Razorpay checkout did not initialise.')
-        const checkout = new window.Razorpay({
-          key: result.keyId,
-          order_id: result.razorpayOrderId,
-          amount: result.amount,
-          currency: 'INR',
-          name: 'ORO',
-          description: `Order ${result.orderNumber}`,
-          prefill: { name: result.customer.name, email: result.customer.email, contact: result.customer.phone },
-          notes: { order_number: result.orderNumber },
-          theme: { color: '#24382f' },
-          modal: { ondismiss: () => setError('Payment window closed. Your order is still pending; you can retry online payment or choose COD.') },
-          handler: async (payment: RazorpayCheckoutResponse) => {
-            try {
-              const verify = await fetch('/api/checkout/confirm', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-                body: JSON.stringify(payment),
-              })
-              const verified = await verify.json()
-              if (!verify.ok || verified.state !== 'paid') throw new Error(verified.error ?? verified.message ?? 'Payment verification is pending. Please check your order status.')
-              idempotencyKey.current = null
-              clear()
-              router.push(`/order-confirmation?order=${encodeURIComponent(verified.orderNumber)}&total=${encodeURIComponent(String(verified.total))}&paid=1`)
-            } catch (cause) {
-              setError(cause instanceof Error ? cause.message : 'Payment was received but could not yet be verified. Please do not pay again; contact support.')
-            }
-          },
-        })
-        checkout.on('payment.failed', (failure) => setError(failure.error?.description ?? 'Payment failed. You can retry or choose cash on delivery.'))
-        checkout.open()
+        await openPayment(result, attempt, activeUser)
         return
       }
-      idempotencyKey.current = null
+      writeAttempt(null)
       clear()
       router.push(`/order-confirmation?order=${encodeURIComponent(result.orderNumber)}&total=${encodeURIComponent(String(result.total))}&cod=${paymentMethod === 'cod' ? '1' : '0'}`)
     } catch (cause) {
@@ -298,7 +394,15 @@ export default function CheckoutPage() {
     }
   }
 
-  if (!items.length) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><Link className="checkout-back-link" href="/products">← Back to products</Link><div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">Your bag is empty.</h1><Link className="button-dark" href="/products">Back to products</Link></div></main></>
+  const pendingPanel = pendingOrderId && user ? <div className="checkout-pending">
+    <p className="detail-note">You have an online order that is saved but not paid. It keeps those items reserved until you pay or cancel.</p>
+    <button type="button" className="button-dark" onClick={() => void resumePayment()} disabled={resuming || cancellingPending || authLoading}>{resuming ? 'Please wait…' : 'Resume payment'}</button>
+    <button type="button" className="verification-send" onClick={() => void cancelPendingOrder()} disabled={resuming || cancellingPending}>{cancellingPending ? 'Cancelling…' : 'Cancel my unpaid order'}</button>
+  </div> : null
+
+  if (!hydrated) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><p role="status">Loading your bag…</p></main></>
+
+  if (!items.length) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><Link className="checkout-back-link" href="/products">← Back to products</Link><div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">Your bag is empty.</h1><Link className="button-dark" href="/products">Back to products</Link></div>{pendingPanel}{notice && <p className="checkout-auth-prompt" role="status">{notice}</p>}{error && <p className="checkout-error" role="alert">{error}</p>}</main></>
 
   return <><StoreHeader /><main className="store-page narrow-page checkout-page">
     <Link className="checkout-back-link" href="/products">← Back to products</Link>
@@ -310,13 +414,15 @@ export default function CheckoutPage() {
         {verificationMessage && <p className="checkout-auth-prompt" role="status">{verificationMessage}</p>}
         {verificationPending && <p className="checkout-auth-prompt" role="status">Waiting for email verification. Keep this checkout open.</p>}
         <div className="checkout-fields">
-          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Address line 1', 'text', 'address-line1'], ['address2', 'Address line 2 (optional)', 'text', 'address-line2'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' || key === 'address2' ? 'full' : ''}`} key={key}>{label}{key === 'phone' ? <span className="checkout-phone-input"><span className="checkout-phone-code">+91</span><input type="tel" autoComplete="tel-national" inputMode="numeric" required minLength={10} maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile number" value={form.phone} onChange={(event) => setForm({ ...form, phone: digitsOnly(event.target.value) })} /></span> : <input type={type} autoComplete={autocomplete} inputMode={key === 'postal' ? 'numeric' : undefined} required={key !== 'address2'} maxLength={key === 'postal' ? 6 : 240} value={form[key]} onChange={(event) => key === 'postal' ? updatePostal(event.target.value) : key === 'city' || key === 'state' ? undefined : setForm({ ...form, [key]: event.target.value })} readOnly={key === 'email' || key === 'city' || key === 'state'} />}</label>)}
-          {pinStatus !== 'idle' && <p className={`checkout-pin-status ${pinStatus}`} role="status">{pinStatus === 'checking' ? 'Checking PIN code…' : pinStatus === 'valid' ? 'PIN code verified. City / district and state filled automatically.' : pinStatus === 'invalid' ? 'PIN code not found. Check the 6 digits and try again.' : 'PIN lookup is temporarily unavailable. Please retry in a moment.'}</p>}
+          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Address line 1', 'text', 'address-line1'], ['address2', 'Address line 2 (optional)', 'text', 'address-line2'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' || key === 'address2' ? 'full' : ''}`} key={key}>{label}{key === 'phone' ? <span className="checkout-phone-input"><span className="checkout-phone-code">+91</span><input type="tel" autoComplete="tel-national" inputMode="numeric" required minLength={10} maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile number" value={form.phone} onChange={(event) => setForm({ ...form, phone: digitsOnly(event.target.value) })} /></span> : <input type={type} autoComplete={autocomplete} inputMode={key === 'postal' ? 'numeric' : undefined} required={key !== 'address2'} maxLength={key === 'postal' ? 6 : 240} value={form[key]} onChange={(event) => key === 'postal' ? updatePostal(event.target.value) : setForm({ ...form, [key]: event.target.value })} readOnly={(key === 'email' && Boolean(user)) || ((key === 'city' || key === 'state') && pinStatus === 'valid')} />}</label>)}
+          {pinStatus !== 'idle' && <p className={`checkout-pin-status ${pinStatus}`} role="status">{pinStatus === 'checking' ? 'Checking PIN code…' : pinStatus === 'valid' ? 'PIN code verified. City / district and state filled automatically.' : pinStatus === 'invalid' ? 'PIN code not found. Check the 6 digits and try again.' : 'PIN lookup is unavailable right now. Please type your city and state.'}</p>}
         </div>
-        <section className="payment-section" aria-labelledby="payment-heading"><h2 id="payment-heading">Payment</h2><label className={`payment-choice ${paymentMethod === 'cod' ? 'selected' : ''}`}><input type="radio" name="payment" value="cod" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /> <strong>Cash on delivery</strong><span>Pay in INR when your order arrives</span></label><label className={`payment-choice ${paymentMethod === 'upi' ? 'selected' : ''}`}><input type="radio" name="payment" value="upi" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} /> <strong>UPI / online payment</strong><span className="payment-status">Secure Razorpay checkout</span></label>{paymentMethod === 'upi' && <p className="detail-note">Pay securely using Razorpay. UPI, cards and netbanking availability depends on your Razorpay account settings.</p>}{cancelledOrderId && user && <button className="verification-send" type="button" disabled={releasingCancelledOrder} onClick={() => void releaseCancelledOrder()}>{releasingCancelledOrder ? 'Releasing order…' : 'Release cancelled UPI order'}</button>}</section>
+        <section className="payment-section" aria-labelledby="payment-heading"><h2 id="payment-heading">Payment</h2><label className={`payment-choice ${paymentMethod === 'cod' ? 'selected' : ''}`}><input type="radio" name="payment" value="cod" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /> <strong>Cash on delivery</strong><span>Pay in INR when your order arrives</span></label><label className={`payment-choice ${paymentMethod === 'upi' ? 'selected' : ''}`}><input type="radio" name="payment" value="upi" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} /> <strong>UPI / online payment</strong><span className="payment-status">Secure Razorpay checkout</span></label>{paymentMethod === 'upi' && <p className="detail-note">Pay securely using Razorpay. UPI, cards and netbanking availability depends on your Razorpay account settings.</p>}</section>
+        {pendingPanel}
+        {notice && <p className="checkout-auth-prompt" role="status">{notice}</p>}
         {error && <p className="checkout-error" role="alert">{error}</p>}
         <button className="button-dark full-width checkout-submit" type="submit" disabled={saving || verificationPending || pinStatus === 'checking' || pinStatus === 'invalid'}>{saving ? 'Please wait…' : verificationPending ? 'Waiting for email verification…' : !user ? `Verify email & continue · ${formatPrice(subtotal + shipping)}` : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
-        <p className="checkout-note">By placing your order, you agree to our terms and privacy policy.</p>
+        <p className="checkout-note">See our <Link href="/shipping">shipping and returns</Link> information.</p>
       </form>
       <aside className="cart-order-summary"><h2>Order summary</h2><div className="checkout-order-lines">{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{selectedGift && <div><span>Complimentary gift · {selectedGift.name}</span><span>FREE</span></div>}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p className="checkout-order-summary-note">Secure order placement · All prices in INR (₹).</p></aside>
     </div>}

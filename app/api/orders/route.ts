@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { getRazorpayCredentials, razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
+import { settleCapturedPayment } from '@/lib/payments'
+import { freeGifts, shippingFor } from '@/lib/promotions'
 
 export const runtime = 'nodejs'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -33,18 +35,37 @@ export async function POST(request: Request) {
   if (!customer || !Array.isArray(items) || items.length < 1 || items.length > 30) return NextResponse.json({ error: 'Your bag is empty or has too many items.' }, { status: 400 })
   if (paymentMethod !== 'cod' && paymentMethod !== 'upi') return NextResponse.json({ error: 'Choose a supported payment method.' }, { status: 400 })
   if (typeof idempotencyKey !== 'string' || !uuidPattern.test(idempotencyKey)) return NextResponse.json({ error: 'Refresh checkout and try again.' }, { status: 400 })
-  if (requiredFields.some((field) => typeof customer[field] !== 'string' || !String(customer[field]).trim() || String(customer[field]).length > 240)) return NextResponse.json({ error: 'Please complete all delivery details.' }, { status: 400 })
+  // The address may hold two 240-character lines joined by a newline.
+  if (requiredFields.some((field) => typeof customer[field] !== 'string' || !String(customer[field]).trim() || String(customer[field]).length > (field === 'address' ? 481 : 240))) return NextResponse.json({ error: 'Please complete all delivery details.' }, { status: 400 })
   const email = String(customer.email).trim().toLowerCase()
   const phone = String(customer.phone).replace(/\D/g, '').slice(-10)
+  if (String(customer.name).trim().length < 2 || String(customer.address).trim().length < 5 || String(customer.city).trim().length < 2 || String(customer.state).trim().length < 2) return NextResponse.json({ error: 'Please complete your name, street address, city and state.' }, { status: 400 })
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^[6-9]\d{9}$/.test(phone) || !/^\d{6}$/.test(String(customer.postal).trim())) return NextResponse.json({ error: 'Enter a valid email, 10-digit Indian mobile number and 6-digit PIN code.' }, { status: 400 })
+
+  const service = getSupabaseServiceClient()
+  const { data: profile, error: profileLookupError } = await service.from('customer_profiles')
+    .select('id,user_id').eq('firebase_uid', firebaseUser.uid).maybeSingle()
+  if (profileLookupError || !profile?.user_id) return NextResponse.json({ error: 'Customer profile not found. Please refresh your account and try again.' }, { status: 404 })
+  if (email !== firebaseUser.email.toLowerCase()) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
+
+  // A repeated request key resumes an order that already holds its stock, so the
+  // availability and price checks below only apply to new orders.
+  const { data: existing, error: existingError } = await service.from('orders')
+    .select('id,order_number,status,payment_status,total').eq('customer_id', profile.id).eq('idempotency_key', idempotencyKey).maybeSingle()
+  if (existingError) return NextResponse.json({ error: 'We could not check your order. Please try again.' }, { status: 503 })
+  const expectedTotal = typeof body.expectedTotal === 'number' ? body.expectedTotal : null
+  if (existing && existing.status !== 'cancelled') {
+    if (existing.payment_status === 'paid') return NextResponse.json({ error: `Order ${existing.order_number} has already been paid. Check your order history.`, code: 'order_paid', orderId: existing.id }, { status: 409 })
+    if (expectedTotal !== null && expectedTotal !== Number(existing.total)) return NextResponse.json({ error: 'Prices have changed since your unpaid order was saved. Cancel it below, then order again.', code: 'price_changed', orderId: existing.id }, { status: 409 })
+  }
 
   // Re-check current product availability and configured stock from the database;
   // browser cart data is only a convenience snapshot and is not trusted.
-  const catalogService = getSupabaseServiceClient()
+  const catalogService = service
   const requestedProductIds = [...new Set(items.map((raw) => raw && typeof raw === 'object' ? String((raw as Record<string, unknown>).product_id ?? '') : '').filter(Boolean))]
   const { data: liveProducts, error: liveProductError } = await catalogService
     .from('products')
-    .select('id,active,sizes,colors')
+    .select('id,active,sizes,colors,price')
     .in('id', requestedProductIds)
   if (liveProductError) return NextResponse.json({ error: 'We could not verify product availability. Please try again.' }, { status: 503 })
   const liveProductMap = new Map((liveProducts ?? []).map((product) => [product.id, product]))
@@ -62,23 +83,24 @@ export async function POST(request: Request) {
     const size = typeof line.size === 'string' ? line.size.slice(0, 40) : ''
     const color = typeof line.color === 'string' ? line.color.slice(0, 40) : ''
     const quantity = Number(line.quantity)
-    if (!product_id || !size || !color || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return NextResponse.json({ error: 'A product option or quantity is invalid.' }, { status: 400 })
+    if (!product_id || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) return NextResponse.json({ error: 'A product option or quantity is invalid.' }, { status: 400 })
     const liveProduct = liveProductMap.get(product_id)
-    if (!liveProduct?.active) return NextResponse.json({ error: 'One of the products is no longer available.' }, { status: 409 })
-    if ((Array.isArray(liveProduct.sizes) && liveProduct.sizes.length && !liveProduct.sizes.includes(size)) || (Array.isArray(liveProduct.colors) && liveProduct.colors.length && !liveProduct.colors.includes(color))) return NextResponse.json({ error: 'A selected product variant is no longer available.' }, { status: 409 })
-    const available = stockMap.get(`${product_id}:${size}:${color}`)
-    if (available !== undefined && quantity > available) return NextResponse.json({ error: 'The requested quantity is no longer in stock.' }, { status: 409 })
+    if (!existing) {
+      if (!liveProduct?.active) return NextResponse.json({ error: 'One of the products is no longer available.' }, { status: 409 })
+      if ((Array.isArray(liveProduct.sizes) && liveProduct.sizes.length && !liveProduct.sizes.includes(size)) || (Array.isArray(liveProduct.colors) && liveProduct.colors.length && !liveProduct.colors.includes(color))) return NextResponse.json({ error: 'A selected product variant is no longer available.' }, { status: 409 })
+      const available = stockMap.get(`${product_id}:${size}:${color}`)
+      if (available !== undefined && quantity > available) return NextResponse.json({ error: 'The requested quantity is no longer in stock.' }, { status: 409 })
+    }
     const key = `${product_id}:${size}:${color}`
     const next = (normalized.get(key)?.quantity ?? 0) + quantity
     if (next > 10) return NextResponse.json({ error: 'Maximum 10 of each product option per order.' }, { status: 400 })
     normalized.set(key, { product_id, size, color, quantity: next })
   }
 
-  const service = getSupabaseServiceClient()
-  const { data: profile, error: profileLookupError } = await service.from('customer_profiles')
-    .select('id,user_id').eq('firebase_uid', firebaseUser.uid).maybeSingle()
-  if (profileLookupError || !profile?.user_id) return NextResponse.json({ error: 'Customer profile not found. Please refresh your account and try again.' }, { status: 404 })
-  if (email !== firebaseUser.email.toLowerCase()) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
+  if (!existing && expectedTotal !== null) {
+    const subtotal = [...normalized.values()].reduce((sum, line) => sum + (freeGifts.some((gift) => gift.id === line.product_id) ? 0 : Number(liveProductMap.get(line.product_id)?.price) * line.quantity), 0)
+    if (subtotal + shippingFor(subtotal) !== expectedTotal) return NextResponse.json({ error: 'A price in your bag has changed. Check the new total, then place your order again.', code: 'price_changed' }, { status: 409 })
+  }
 
   const { error: profileError } = await service.from('customer_profiles').update({
     full_name: String(customer.name).trim(), phone, address: String(customer.address).trim(),
@@ -87,6 +109,7 @@ export async function POST(request: Request) {
   }).eq('id', profile.id).eq('firebase_uid', firebaseUser.uid)
   if (profileError) return NextResponse.json({ error: 'Please complete your saved profile details before placing the order.' }, { status: 400 })
 
+  let savedOrderId = ''
   try {
     const { data: order, error: orderError } = await service.rpc('create_account_order', {
       p_user_id: profile.user_id, p_items: [...normalized.values()],
@@ -94,11 +117,15 @@ export async function POST(request: Request) {
     })
     if (orderError || !order) {
       console.error('[orders] Order creation failed:', orderError?.message ?? 'No order returned')
+      if (orderError?.message?.includes('Gift not eligible')) return NextResponse.json({ error: 'Your bag no longer qualifies for that complimentary gift. Remove the gift or add more to your bag.' }, { status: 400 })
       if (orderError?.message?.includes('UPI transaction limit')) return NextResponse.json({ error: 'Online payments are limited to ₹100,000 per order. Choose COD or reduce the order total.' }, { status: 400 })
       return NextResponse.json({ error: orderError?.message?.toLowerCase().includes('stock') ? 'One of the items is no longer available in that quantity.' : 'We could not save your order. Please try again in a moment.' }, { status: 503 })
     }
+    // A replayed request key returns the earlier order. Never present a cancelled one as new.
+    if (order.status === 'cancelled') return NextResponse.json({ error: 'That order was cancelled. Submit again to place a new one.', code: 'order_cancelled' }, { status: 409 })
+
     if (paymentMethod === 'cod') {
-      const { error: verificationError } = await service.from('orders').update({ cod_whatsapp_status: 'pending' }).eq('id', order.order_id)
+      const { error: verificationError } = await service.from('orders').update({ cod_whatsapp_status: 'pending' }).eq('id', order.order_id).eq('cod_whatsapp_status', 'not_required')
       if (verificationError) {
         console.error('[orders] COD WhatsApp status update failed:', verificationError.message)
         return NextResponse.json({ error: 'Your order was saved, but WhatsApp confirmation setup failed. Please contact support with your order number.' }, { status: 503 })
@@ -106,17 +133,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ orderNumber: order.order_number, total: Number(order.total), currency: 'INR', paymentMethod: 'cod' }, { status: 201 })
     }
 
+    savedOrderId = order.order_id
     const { data: attempts, error: attemptError } = await service.rpc('begin_account_payment', {
       p_user_id: profile.user_id, p_order_id: order.order_id, p_request_id: idempotencyKey,
     })
     if (attemptError || !attempts?.[0]) throw new Error(attemptError?.message ?? 'Could not start payment attempt')
-    let attempt = attempts[0]
+    const attempt = attempts[0]
     let razorpayOrder: RazorpayOrder
+    const isNewPaymentOrder = !attempt.razorpay_order_id
     if (attempt.razorpay_order_id) {
       razorpayOrder = await razorpayRequest<RazorpayOrder>(`orders/${attempt.razorpay_order_id}`)
-      if (razorpayOrder.status === 'paid') return NextResponse.json({ error: 'This payment is already completed. Check your order history.' }, { status: 409 })
+      if (razorpayOrder.status === 'paid') {
+        await settleCapturedPayment(profile.user_id, { id: order.order_id, total: Number(order.total), razorpay_order_id: razorpayOrder.id })
+        return NextResponse.json({ error: `Order ${order.order_number} has already been paid. Check your order history.`, code: 'order_paid', orderId: order.order_id }, { status: 409 })
+      }
     } else {
-      const { keyId } = getRazorpayCredentials()
       razorpayOrder = await razorpayRequest<RazorpayOrder>('orders', {
         method: 'POST',
         body: JSON.stringify({
@@ -130,20 +161,15 @@ export async function POST(request: Request) {
         p_attempt_id: attempt.attempt_id, p_session_id: razorpayOrder.id,
       })
       if (attachError) throw new Error(attachError.message)
-      return NextResponse.json({
-        keyId, razorpayOrderId: razorpayOrder.id, amount: razorpayOrder.amount,
-        currency: razorpayOrder.currency, orderNumber: order.order_number,
-        customer: { name: String(customer.name), email, phone },
-      }, { status: 201 })
     }
     const { keyId } = getRazorpayCredentials()
     return NextResponse.json({
       keyId, razorpayOrderId: razorpayOrder.id, amount: razorpayOrder.amount,
-      currency: razorpayOrder.currency, orderNumber: order.order_number,
+      currency: razorpayOrder.currency, orderNumber: order.order_number, orderId: order.order_id,
       customer: { name: String(customer.name), email, phone },
-    }, { status: 200 })
+    }, { status: isNewPaymentOrder ? 201 : 200 })
   } catch (cause) {
     console.error('[orders] Razorpay checkout failed:', cause instanceof Error ? cause.message : 'Unknown error')
-    return NextResponse.json({ error: cause instanceof Error && cause.message.includes('Razorpay is not configured') ? cause.message : 'Secure payment checkout could not be started. Please try again shortly.' }, { status: 503 })
+    return NextResponse.json({ error: 'Secure payment checkout could not be started. Please try again shortly.', ...(savedOrderId ? { orderId: savedOrderId } : {}) }, { status: 503 })
   }
 }

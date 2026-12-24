@@ -1,30 +1,76 @@
-# ORO storefront setup
+# ORO storefront
 
-## Supabase
+Next.js store for India (INR): catalog, bag, free-gift offer, cash on delivery and
+Razorpay checkout, customer accounts, wishlist. Deployed to Cloudflare Workers.
 
-1. Open the Supabase project used by the Vercel deployment.
-2. Run `supabase/setup.sql` once if the base storefront schema has not already been installed. It creates the products, customer_profiles, orders and order_items tables and the guest checkout RPC.
-3. Run `supabase/customer-accounts.sql` in the same project's SQL Editor.
-4. Run `supabase/production-option-validation.sql` in the same project's SQL Editor. This keeps non-empty size/colour choices validated while allowing products whose option arrays are intentionally empty. This adds Supabase Auth profile linking, profile row-level security, avatar storage policies and the authenticated order RPC.
-5. Run `supabase/order-lifecycle.sql` in the same project's SQL Editor. This installs the four-argument authenticated order RPC, order idempotency, UPI payment-attempt functions and order lifecycle columns. It is required before signed-in COD or UPI checkout can save orders.
-6. In Supabase Authentication settings, configure the Site URL and redirect URLs for the local app and the production Vercel domain. Enable email/password sign-in.
-7. In Vercel Project Settings → Environment Variables, set:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_URL`
-   - `SUPABASE_SECRET_KEY` (server-only service/secret key; never expose it with a NEXT_PUBLIC_ prefix)
-8. Add `STRIPE_SECRET_KEY` in Vercel for UPI Checkout (server-only; never use a `NEXT_PUBLIC_` prefix). Add it from Stripe Dashboard → Developers → API keys, using a test secret key for testing and a live secret key only when ready to accept real payments. Redeploy after changing environment variables.
+- **Firebase Authentication** signs customers in.
+- **Supabase (Postgres)** holds products, stock, profiles and orders. Only server routes talk to it.
+- **Razorpay** takes online payments. The server computes every amount.
 
-The existing guest checkout continues to use the server-only secret key and `create_guest_order`. Signed-in checkout sends the user's Supabase access token and uses `create_account_order`, so those orders are linked to the signed-in customer's profile. Customer profile and order-history reads are protected by RLS.
+## Run locally
 
-## Customer accounts
+```bash
+pnpm install
+cp .env.example .env.local   # then fill it in
+pnpm dev
+```
 
-The `/account` page supports email/password sign-up and sign-in, profile name, phone and delivery address, avatar uploads (JPG/PNG/WEBP up to 3 MB), order history and sign-out. Email verification may be required depending on the Supabase Auth setting.
+## Database
 
-## Product browsing
+Run these in the Supabase SQL editor, in this order (also listed in `supabase/migrations.txt`):
 
-The collection data is cached for 60 seconds. Product-card plus buttons open a quick-view panel where customers select colour and size before adding the item to the bag.
+1. `setup.sql`
+2. `customer-accounts.sql`
+3. `order-lifecycle.sql`
+4. `razorpay-integration.sql`
+5. `add-product-gallery-images.sql`
+6. `product-size-guide-and-cod-whatsapp.sql`
+7. `wishlist.sql`
+8. `firebase-auth-migration.sql`
+9. `firebase-customer-account.sql`
+10. `storefront-hardening.sql`
 
-## Standalone admin app
+**Upgrading an existing database:** run only `storefront-hardening.sql`. It is safe to run more
+than once. Do this **before** deploying the new code, and do not re-run older files afterwards,
+because some of them would restore the old order function.
 
-The storefront no longer exposes admin routes or admin-role access. If the earlier admin SQL migrations were applied to this Supabase project, run `supabase/remove-storefront-admin.sql` once to remove the old admin policies and allowlist. A separate admin application can be connected later with its own authentication and narrowly scoped permissions.
+`admin-dashboard-access.sql`, `admin-store-compatibility.sql` and `remove-storefront-admin.sql`
+belong to the separate admin app (see `README-ADMIN-INTEGRATION.md`).
+
+## Services
+
+**Firebase:** enable Email/Password sign-in and add your domain under Authorized domains.
+
+**Razorpay:** turn on automatic capture. Add a webhook to `https://YOUR_DOMAIN/api/webhooks/razorpay`
+with the events `payment.captured`, `order.paid`, `refund.processed` and `refund.failed`, using the
+same secret as `RAZORPAY_WEBHOOK_SECRET`.
+
+## Deploy (Cloudflare)
+
+`NEXT_PUBLIC_*` values are compiled into the site, so set them as **build** variables. The others
+are **runtime** variables or secrets.
+
+```bash
+pnpm run deploy   # "pnpm deploy" on its own is a different pnpm command
+```
+
+## Checks
+
+```bash
+pnpm typecheck
+pnpm test        # pricing, bag and redirect rules
+pnpm test:db     # every migration on an empty Postgres, plus order behaviour
+```
+
+## Store rules
+
+Shipping is free from ₹699 (otherwise ₹150). One complimentary gift from ₹999. The numbers live in
+`lib/promotions.ts` and in `storefront-hardening.sql`; a test fails if they differ.
+
+## Before taking real orders
+
+- Publish privacy, terms and refund/cancellation policy pages. Razorpay asks for them at activation.
+- Confirm that `hello@oro.store`, the WhatsApp number in the order confirmation page and
+  `NEXT_PUBLIC_SITE_URL` are really yours.
+- Add rate limiting for `/api/*` (a Cloudflare WAF rule is enough).
+- Unpaid online orders keep their stock reserved until the customer or a staff member cancels them.

@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import StoreHeader from '@/components/store-header'
-import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
+import { safeNextPath } from '@/lib/safe-redirect'
+import { getFirebaseAuth, getFirebaseAuthErrorMessage, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 
 export default function SigninPage() {
   const [email, setEmail] = useState('')
@@ -50,14 +51,13 @@ export default function SigninPage() {
         } catch {
           emailSendFailed = true
         }
-        location.assign(emailSendFailed ? '/account?verification=pending&emailSendFailed=1' : '/account?verification=pending')
+        const next = safeNextPath(new URLSearchParams(location.search).get('next'))
+        location.assign(`/account?verification=pending${emailSendFailed ? '&emailSendFailed=1' : ''}&next=${encodeURIComponent(next)}`)
         return
       }
-      const requestedNext = new URLSearchParams(location.search).get('next')
-      const safeNext = requestedNext?.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '/account'
-      location.assign(safeNext)
+      location.assign(safeNextPath(new URLSearchParams(location.search).get('next')))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not sign in.')
+      setError(getFirebaseAuthErrorMessage(cause, 'Could not sign in.'))
     } finally {
       setBusy(false)
     }

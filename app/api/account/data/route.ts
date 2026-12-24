@@ -13,30 +13,34 @@ function response(body: unknown, status = 200) {
   })
 }
 
+async function findAuthUserId(database: ReturnType<typeof getSupabaseServiceClient>, email: string) {
+  // The admin API has no lookup by email, so walk every page rather than only the first.
+  for (let page = 1; ; page += 1) {
+    const { data, error } = await database.auth.admin.listUsers({ page, perPage: 1000 })
+    if (error) throw error
+    const match = data.users.find((candidate) => candidate.email?.toLowerCase() === email)
+    if (match) return match.id
+    if (data.users.length < 1000) return null
+  }
+}
+
 async function getOrCreateSupabaseAuthUser(
   database: ReturnType<typeof getSupabaseServiceClient>,
   email: string,
   fullName: string,
 ) {
   const normalizedEmail = email.toLowerCase()
-  const { data: usersPage, error: listError } = await database.auth.admin.listUsers({ page: 1, perPage: 1000 })
-  if (listError) throw listError
-  const existing = usersPage.users.find((candidate) => candidate.email?.toLowerCase() === normalizedEmail)
-  if (existing) return existing.id
-
+  // Create first: it is one request for a new customer, the common case.
   const { data, error } = await database.auth.admin.createUser({
     email: normalizedEmail,
-    password: `${crypto.randomUUID()}-${crypto.randomUUID()}!`,
+    password: `${crypto.randomUUID()}-${crypto.randomUUID()}!`.slice(0, 72),
     email_confirm: true,
     user_metadata: { full_name: fullName },
   })
-  if (error) {
-    const { data: refreshed, error: refreshError } = await database.auth.admin.listUsers({ page: 1, perPage: 1000 })
-    const concurrent = refreshed?.users.find((candidate) => candidate.email?.toLowerCase() === normalizedEmail)
-    if (refreshError || !concurrent) throw error
-    return concurrent.id
-  }
-  return data.user.id
+  if (!error) return data.user.id
+  const existing = await findAuthUserId(database, normalizedEmail)
+  if (!existing) throw error
+  return existing
 }
 
 async function attachProfile(
@@ -96,48 +100,28 @@ async function getOrCreateProfile(
     existingProfile = data
   }
 
-  if (!existingProfile && user.phone_number) {
-    const { data, error } = await database
-      .from('customer_profiles')
-      .select('id,user_id,firebase_uid')
-      .eq('phone', user.phone_number)
-      .limit(2)
-
-    if (error) throw error
-    if (data?.length > 1) throw new Error('More than one customer profile uses this verified phone number.')
-    existingProfile = data?.[0] ?? null
-  }
+  // Profiles are linked by verified email only. A phone number typed into a profile proves nothing.
+  if (!user.email || !user.email_verified) throw new Error('Verify your email before linking your customer account and order history.')
+  const email = user.email.toLowerCase()
+  const fullName = typeof user.name === 'string' && user.name.trim() ? user.name.trim() : email.split('@')[0]
 
   if (existingProfile) {
-    if (!user.email || !user.email_verified) throw new Error('Verify your email before linking your customer account.')
-    const fullName = typeof user.name === 'string' && user.name.trim() ? user.name.trim() : user.email.split('@')[0]
-    await attachProfile(database, existingProfile, user.uid, user.email, fullName)
+    await attachProfile(database, existingProfile, user.uid, email, fullName)
   } else {
-    if (!user.phone_number && (!user.email || !user.email_verified)) {
-      throw new Error('Verify your email before linking your customer account and order history.')
-    }
-
-    if (!user.email || !user.email_verified) throw new Error('Verify your email before creating your customer account.')
-    const email = user.email.toLowerCase()
-    const fullName = typeof user.name === 'string' && user.name.trim() ? user.name.trim() : email.split('@')[0]
     const userId = await getOrCreateSupabaseAuthUser(database, email, fullName)
-    const { data: createdProfile, error } = await database
+    // The auth trigger may already have made the row; "ignoreDuplicates" covers both cases.
+    const { error: insertError } = await database.from('customer_profiles').upsert(
+      { email, full_name: fullName, phone: '', address: '', city: '', state: '', postal_code: '', user_id: userId },
+      { onConflict: 'email', ignoreDuplicates: true },
+    )
+    if (insertError) throw insertError
+    const { data: created, error: createdError } = await database
       .from('customer_profiles')
-      .update({ firebase_uid: user.uid, email, full_name: fullName, phone: user.phone_number ?? '' })
-      .eq('user_id', userId)
-      .select('id')
+      .select('id,user_id,firebase_uid')
+      .eq('email', email)
       .maybeSingle()
-
-    if (error) throw error
-    if (!createdProfile) {
-      const { data: existingByEmail, error: profileError } = await database
-        .from('customer_profiles')
-        .select('id,user_id,firebase_uid')
-        .eq('email', email)
-        .maybeSingle()
-      if (profileError || !existingByEmail) throw profileError ?? new Error('Customer profile could not be created.')
-      await attachProfile(database, existingByEmail, user.uid, email, fullName)
-    }
+    if (createdError || !created) throw createdError ?? new Error('Customer profile could not be created.')
+    await attachProfile(database, created, user.uid, email, fullName)
   }
 
   const { data: profile, error } = await database
@@ -167,11 +151,11 @@ async function getFirebaseUser(request: Request) {
     if (message.toLowerCase().includes('verify your email')) {
       return { user: null, error: response({ error: 'Verify your email before accessing your customer profile.' }, 403) }
     }
-    // Sirf asli token problems (expired, revoked, invalid) ko 401 kaho
+    // Only real token problems (expired, revoked, invalid) are a 401.
     if (code.startsWith('auth/') && code !== 'auth/internal-error') {
       return { user: null, error: response({ error: 'Your session expired. Sign in again.' }, 401) }
     }
-    // Baaki sab server ki problem hai, user ki nahi
+    // Everything else is a server problem, not the customer's.
     return { user: null, error: response({ error: 'We could not load your account right now. Please try again shortly.' }, 500) }
   }
 }
@@ -270,7 +254,7 @@ export async function PATCH(request: Request) {
     const limits: Record<(typeof fields)[number], number> = {
       full_name: 120,
       phone: 40,
-      address: 250,
+      address: 481, // checkout stores two 240-character lines
       city: 100,
       state: 100,
       postal_code: 20,

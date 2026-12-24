@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import StoreHeader from '@/components/store-header'
 import ProductCatalog from '@/components/storefront/product-catalog'
-import { products } from '@/lib/store-products'
 import { getCatalog } from '@/lib/catalog'
 
 export const metadata = {
@@ -10,11 +9,10 @@ export const metadata = {
   alternates: { canonical: '/sale' },
 }
 
+export const dynamic = 'force-dynamic'
+
 export default async function SalePage() {
-  const catalog = await getCatalog().catch((cause: unknown) => {
-    if (cause instanceof Error && cause.message === 'Supabase catalog is not configured.') return products
-    throw cause
-  })
+  const catalog = await getCatalog()
   const saleProducts = catalog.filter((product) => product.oldPrice && product.oldPrice > product.price)
 
   return <>

@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import { CartProvider } from '@/components/storefront/cart-store'
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://oro.store'
+import { WishlistProvider } from '@/components/storefront/wishlist-store'
+import { siteUrl } from '@/lib/site'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     locale: 'en_IN',
@@ -49,7 +48,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en-IN" className="bg-background">
       <body className="antialiased">
-        <CartProvider>{children}</CartProvider>
+        <CartProvider><WishlistProvider>{children}</WishlistProvider></CartProvider>
       </body>
     </html>
   )

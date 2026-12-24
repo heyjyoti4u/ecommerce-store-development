@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import StoreHeader from '@/components/store-header'
-import { getFirebaseAuth, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
+import { safeNextPath } from '@/lib/safe-redirect'
+import { getFirebaseAuth, getFirebaseAuthErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 
 export default function SignupPage() {
   const [name, setName] = useState('')
@@ -29,9 +30,10 @@ export default function SignupPage() {
         console.error('VERIFICATION_EMAIL_FAILED', (cause as { code?: string })?.code, cause)
         emailSendFailed = true
       }
-      location.assign(emailSendFailed ? '/account?verification=pending&emailSendFailed=1' : '/account?verification=pending')
+      const next = safeNextPath(new URLSearchParams(location.search).get('next'))
+      location.assign(`/account?verification=pending${emailSendFailed ? '&emailSendFailed=1' : ''}&next=${encodeURIComponent(next)}`)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not create account.')
+      setError(getFirebaseAuthErrorMessage(cause, 'Could not create account.'))
     } finally {
       setBusy(false)
     }

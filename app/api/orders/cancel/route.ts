@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
-import { razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { ensureFullRefund, refundCancelledOrder } from '@/lib/refunds'
+import { settleCapturedPayment } from '@/lib/payments'
 
 export const runtime = 'nodejs'
 
@@ -10,12 +12,16 @@ export async function POST(request: Request) {
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
   catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 }) }
-  let body: { orderId?: unknown; reason?: unknown }
-  try { body = await request.json() as { orderId?: unknown; reason?: unknown } }
+  let body: { orderId?: unknown; reason?: unknown; onlyIfUnpaid?: unknown }
+  try { body = await request.json() as typeof body }
   catch { return NextResponse.json({ error: 'Invalid cancellation request.' }, { status: 400 }) }
   const orderId = typeof body.orderId === 'string' ? body.orderId : ''
   const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 500) : 'Customer requested cancellation'
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) return NextResponse.json({ error: 'Invalid order reference.' }, { status: 400 })
+
+  // Checkout's "cancel my unpaid order" must never refund an order that has been paid.
+  const onlyIfUnpaid = body.onlyIfUnpaid === true
+  const alreadyPaid = (orderNumber: string) => NextResponse.json({ error: `Order ${orderNumber} has already been paid, so it was not cancelled. You can manage it from your account.`, code: 'order_paid', orderNumber }, { status: 409 })
 
   try {
     const service = getSupabaseServiceClient()
@@ -26,40 +32,32 @@ export async function POST(request: Request) {
       .select('id,order_number,status,payment_status,payment_method,razorpay_order_id,razorpay_payment_id,refund_id,total')
       .eq('id', orderId).eq('customer_id', profile.id).maybeSingle()
     if (orderError || !order) return NextResponse.json({ error: 'Order not found.' }, { status: 404 })
-    if (order.status === 'cancelled') return NextResponse.json({ orderNumber: order.order_number, status: 'cancelled', paymentStatus: order.payment_status })
+    if (order.status === 'cancelled') {
+      // A repeat request finishes a refund that is still pending, or retries one that failed.
+      const owed = order.razorpay_payment_id && ['paid', 'refund_pending'].includes(order.payment_status)
+      const paymentStatus = owed ? await refundCancelledOrder(order, order.razorpay_payment_id) : order.payment_status
+      return NextResponse.json({ orderNumber: order.order_number, status: 'cancelled', paymentStatus })
+    }
     if (!['pending_payment', 'confirmed', 'processing'].includes(order.status)) return NextResponse.json({ error: 'This order can no longer be cancelled online.' }, { status: 409 })
+
+    if (onlyIfUnpaid && (order.status !== 'pending_payment' || order.payment_status === 'paid')) return alreadyPaid(order.order_number)
 
     let refundId: string | null = null
     let refundStatus: string | null = null
     let paymentId = order.razorpay_payment_id
     if (order.payment_method === 'upi' && order.razorpay_order_id && order.payment_status !== 'paid') {
-      const payments = await razorpayRequest<{ items: Array<{ id: string; status: string; amount: number; currency: string }> }>(`orders/${order.razorpay_order_id}/payments`)
-      const captured = payments.items?.find((payment) => payment.status === 'captured')
-      if (captured) {
-        if (captured.currency !== 'INR' || captured.amount !== Math.round(Number(order.total) * 100)) {
-          return NextResponse.json({ error: 'The captured payment does not match this order. Please contact support.' }, { status: 409 })
-        }
-        const { data: attempt } = await service.from('order_payment_attempts').select('id')
-          .eq('razorpay_order_id', order.razorpay_order_id).maybeSingle()
-        if (!attempt) return NextResponse.json({ error: 'Payment reference is missing. Please contact support.' }, { status: 409 })
-        const { error: confirmError } = await service.rpc('confirm_account_payment', {
-          p_user_id: profile.user_id, p_order_id: order.id, p_attempt_id: attempt.id,
-          p_session_id: order.razorpay_order_id, p_payment_intent_id: captured.id,
-        })
-        if (confirmError) throw confirmError
-        paymentId = captured.id
+      const settlement = await settleCapturedPayment(profile.user_id, order)
+      if (settlement.state === 'mismatch') return NextResponse.json({ error: 'The captured payment does not match this order. Please contact support.' }, { status: 409 })
+      if (settlement.state === 'authorized') return NextResponse.json({ error: 'Payment is authorised but not yet captured. Please contact support before cancelling.' }, { status: 409 })
+      if (settlement.state === 'paid') {
+        if (onlyIfUnpaid) return alreadyPaid(order.order_number)
+        paymentId = settlement.paymentId
         order.payment_status = 'paid'
-        order.razorpay_payment_id = captured.id
-      } else if (payments.items?.some((payment) => payment.status === 'authorized')) {
-        return NextResponse.json({ error: 'Payment is authorised but not yet captured. Please contact support before cancelling.' }, { status: 409 })
       }
     }
     if (order.payment_status === 'paid' || paymentId) {
       if (!paymentId) return NextResponse.json({ error: 'The payment reference is missing. Please contact support before cancelling.' }, { status: 409 })
-      const refund = await razorpayRequest<{ id: string; status: string }>(`payments/${paymentId}/refund`, {
-        method: 'POST',
-        body: JSON.stringify({ notes: { order_id: order.id, order_number: order.order_number, reason } }),
-      })
+      const refund = await ensureFullRefund(paymentId, Math.round(Number(order.total) * 100), { order_id: order.id, order_number: order.order_number, reason })
       if (!['processed', 'pending'].includes(refund.status)) return NextResponse.json({ error: 'Razorpay has not confirmed the refund. The order was not cancelled.' }, { status: 502 })
       refundId = refund.id
       refundStatus = refund.status === 'processed' ? 'succeeded' : 'pending'

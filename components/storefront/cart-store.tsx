@@ -2,11 +2,15 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Product } from '@/lib/store-products'
-import { getVariantStock } from '@/components/storefront/stock'
+import { cartKey, maxAllowed, mergeCartLine, reconcileCart, type CartLine } from '@/lib/cart'
 import { FREE_GIFT_THRESHOLD, freeGifts } from '@/lib/promotions'
 
-export type CartLine = { product: Product; size: string; color: string; quantity: number }
+export type { CartLine }
+export { cartKey }
+
 type CartContextValue = {
+  /** False until the saved bag has been read, so pages do not flash "empty". */
+  hydrated: boolean
   items: CartLine[]
   count: number
   subtotal: number
@@ -17,6 +21,8 @@ type CartContextValue = {
   setQuantity: (key: string, quantity: number) => void
   remove: (key: string) => void
   clear: () => void
+  /** Re-reads current prices and stock for what is in the bag. */
+  refresh: () => void
   openDrawer: () => void
   closeDrawer: () => void
 }
@@ -24,20 +30,6 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null)
 const CART_STORAGE_KEY = 'oro-cart-v1'
 const GIFT_STORAGE_KEY = 'oro-cart-gift-v1'
-export const cartKey = (line: CartLine) => `${line.product.id}:${line.size}:${line.color}`
-
-function maxAllowed(product: Product, size: string, color: string) {
-  const stock = getVariantStock(product, size, color)
-  return stock === null ? 10 : Math.max(0, Math.min(10, stock))
-}
-
-function mergeCartLine(items: CartLine[], addition: CartLine) {
-  const existing = items.find((line) => cartKey(line) === cartKey(addition))
-  const max = maxAllowed(addition.product, addition.size, addition.color)
-  if (max === 0) return items
-  if (!existing) return [...items, { ...addition, quantity: Math.min(max, addition.quantity) }]
-  return items.map((line) => line === existing ? { ...line, quantity: Math.min(max, line.quantity + addition.quantity) } : line)
-}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([])
@@ -45,6 +37,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [selectedGiftId, setSelectedGiftId] = useState<string | null>(null)
   const pendingAdds = useRef<CartLine[]>([])
+
+  const refreshProducts = useCallback((lines: CartLine[]) => {
+    const requested = new Set(lines.map((line) => line.product.id))
+    if (!requested.size) return
+    fetch(`/api/products?ids=${encodeURIComponent([...requested].join(','))}`, { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data: { products?: Product[] } | null) => {
+        if (data?.products) setItems((current) => reconcileCart(current, data.products!, requested))
+      })
+      .catch(() => { /* keep the saved bag; checkout re-checks everything on the server */ })
+  }, [])
 
   useEffect(() => {
     let savedItems: CartLine[] = []
@@ -80,7 +83,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     } catch { /* gift selection remains optional when browser storage is unavailable */ }
     pendingAdds.current = []
     setHydrated(true)
-  }, [])
+
+    // The saved copy of each product may be days old; refresh price and stock.
+    refreshProducts(restoredItems)
+  }, [refreshProducts])
 
   useEffect(() => {
     if (!hydrated) return
@@ -111,6 +117,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
   const value = useMemo<CartContextValue>(() => ({
+    hydrated,
     items,
     count: items.reduce((sum, line) => sum + line.quantity, 0),
     subtotal,
@@ -144,9 +151,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       setSelectedGiftId(null)
       try { window.localStorage.removeItem(CART_STORAGE_KEY); window.localStorage.removeItem(GIFT_STORAGE_KEY) } catch { /* storage may be disabled */ }
     },
+    refresh() { refreshProducts(items) },
     openDrawer,
     closeDrawer,
-  }), [items, subtotal, selectedGift, drawerOpen, hydrated, openDrawer, closeDrawer])
+  }), [refreshProducts, items, subtotal, selectedGift, drawerOpen, hydrated, openDrawer, closeDrawer])
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 

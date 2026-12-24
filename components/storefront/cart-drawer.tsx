@@ -9,23 +9,23 @@ import type { Product } from '@/lib/store-products'
 import { getVariantStock } from '@/components/storefront/stock'
 import CartRewards from '@/components/storefront/cart-rewards'
 import WishlistButton from '@/components/storefront/wishlist-button'
-import { FREE_SHIPPING_FEE, FREE_SHIPPING_THRESHOLD } from '@/lib/promotions'
+import { FREE_SHIPPING_THRESHOLD, shippingFor } from '@/lib/promotions'
 
 export default function CartDrawer() {
   const { items, count, subtotal, drawerOpen, closeDrawer, setQuantity, remove, selectedGift, add } = useCart()
   const recommendationSlider = useRef<HTMLDivElement>(null)
   const [recommendations, setRecommendations] = useState<Product[]>([])
-  const shipping = subtotal >= FREE_SHIPPING_THRESHOLD || subtotal === 0 ? 0 : FREE_SHIPPING_FEE
-
+  const shipping = shippingFor(subtotal)
+  // Refetch suggestions when the set of products changes, not on every quantity change.
+  const excluded = [...new Set(items.map((item) => item.product.id))].sort().join(',')
 
   useEffect(() => {
-    if (!drawerOpen || items.length === 0) {
+    if (!drawerOpen || !excluded) {
       setRecommendations([])
       return
     }
 
     const controller = new AbortController()
-    const excluded = items.map((item) => item.product.id).join(',')
     fetch('/api/products/recommendations?exclude=' + encodeURIComponent(excluded), {
       signal: controller.signal,
       cache: 'no-store',
@@ -37,7 +37,7 @@ export default function CartDrawer() {
       })
 
     return () => controller.abort()
-  }, [drawerOpen, items])
+  }, [drawerOpen, excluded])
 
   useEffect(() => {
     if (!drawerOpen) return

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { X, ShoppingBag } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { formatPrice, getProductImages } from '@/lib/store-products'
@@ -9,12 +9,20 @@ import { getVariantStock } from '@/components/storefront/stock'
 import { getColorSwatch } from '@/lib/color-swatches'
 
 export default function ProductQuickView({ product, onClose }: { product: Product; onClose: () => void }) {
-  const [color, setColor] = useState(product.colors[0] ?? 'Natural')
-  const [size, setSize] = useState(product.sizes[0] ?? 'One size')
+  const [color, setColor] = useState(product.colors[0] ?? '')
+  const [size, setSize] = useState(product.sizes[0] ?? '')
   const { add, openDrawer } = useCart()
   const images = getProductImages(product, color)
   const variantStock = getVariantStock(product, size, color)
   const canAddToBag = variantStock === null || variantStock > 0
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', handleKeyDown)
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', handleKeyDown) }
+  }, [onClose])
 
   return <div className="quick-view-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <section className="quick-view-modal" role="dialog" aria-modal="true" aria-labelledby="quick-view-title">
@@ -26,19 +34,19 @@ export default function ProductQuickView({ product, onClose }: { product: Produc
         <p className="quick-view-price">{formatPrice(product.price)} {product.oldPrice && <s>{formatPrice(product.oldPrice)}</s>}</p>
         <p className="quick-view-description">{product.description}</p>
 
-        <div className="quick-view-option">
+        {product.colors.length > 0 && <div className="quick-view-option">
           <span className="option-label">Colour · {color}</span>
           <div className="option-row">
             {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ backgroundColor: getColorSwatch(value) }} aria-label={value} aria-pressed={color === value} onClick={() => setColor(value)} />)}
           </div>
-        </div>
+        </div>}
 
-        <div className="quick-view-option">
+        {product.sizes.length > 0 && <div className="quick-view-option">
           <span className="option-label">Size · {size}</span>
           <div className="option-row">
             {product.sizes.map((value) => <button key={value} type="button" className={`option-button ${size === value ? 'selected' : ''}`} aria-pressed={size === value} onClick={() => setSize(value)}>{value}</button>)}
           </div>
-        </div>
+        </div>}
 
         {variantStock === 0 && <p className="detail-note" role="status">This variant is currently out of stock.</p>}
         <button className="button-dark full-width detail-add" type="button" disabled={!canAddToBag} onClick={() => { add(product, size, color); onClose(); openDrawer() }}>

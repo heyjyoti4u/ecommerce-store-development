@@ -10,8 +10,8 @@ import WishlistButton from '@/components/storefront/wishlist-button'
 import { discountPercent } from '@/lib/promotions'
 import { getColorSwatch } from '@/lib/color-swatches'
 
-export default function ProductCard({ product, onWishlistRemoved }: { product: Product; onWishlistRemoved?: () => void }) {
-  const [color, setColor] = useState(product.colors[0] ?? 'Natural')
+export default function ProductCard({ product }: { product: Product }) {
+  const [color, setColor] = useState(product.colors[0] ?? '')
   const [quickView, setQuickView] = useState(false)
   const images = getProductImages(product, color)
   const salePercent = discountPercent(product.price, product.oldPrice)
@@ -19,11 +19,12 @@ export default function ProductCard({ product, onWishlistRemoved }: { product: P
   return <>
     <article className="product-card">
       <div className="product-photo-wrap">
-        <Link className="product-photo" href={`/products/${product.id}`} prefetch aria-label={`View ${product.name} in ${color}`}>
+        <Link className="product-photo" href={`/products/${product.id}`} prefetch aria-label={color ? `View ${product.name} in ${color}` : `View ${product.name}`}>
           {salePercent > 0 ? <span className="product-badge sale-badge">SALE · {salePercent}% OFF</span> : product.badge && <span className="product-badge">{product.badge}</span>}
-          <img className="product-image-primary" src={images[0] ?? product.image} alt={`${product.name} in ${color}`} loading="lazy" decoding="async" />
+          <img className="product-image-primary" src={images[0] ?? product.image} alt={color ? `${product.name} in ${color}` : product.name} loading="lazy" decoding="async" />
+          {images[1] && <img className="product-image-hover" src={images[1]} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
         </Link>
-        <WishlistButton productId={product.id} className="product-wishlist" onRemoved={onWishlistRemoved} />
+        <WishlistButton productId={product.id} className="product-wishlist" />
         <button className="product-add" type="button" onClick={() => setQuickView(true)} aria-label={`Choose options for ${product.name}`}><Plus size={17} /></button>
       </div>
       <div className="product-info">

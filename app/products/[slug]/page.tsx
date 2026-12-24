@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import StoreHeader from '@/components/store-header'
 import ProductDetailExperience from '@/components/storefront/product-detail-experience'
 import { getCatalog, getProduct } from '@/lib/catalog'
+import { siteUrl } from '@/lib/site'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -27,7 +28,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     .filter((item) => item.id !== product.id)
     .sort((a, b) => Number(b.category === product.category) - Number(a.category === product.category))
     .slice(0, 4)
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://oro.store'
   const productSchema = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -42,7 +42,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       priceCurrency: 'INR',
       price: product.price,
       itemCondition: 'https://schema.org/NewCondition',
+      availability: Object.values(product.inventory ?? {}).length && Object.values(product.inventory ?? {}).every((stock) => stock <= 0) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
     },
   }
-  return <><StoreHeader /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\u003c') }} /><main className="store-page product-detail-page"><div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products" prefetch>Shop</Link><span>/</span>{product.name}</div><ProductDetailExperience product={product} recommendations={recommendations} /></main></>
+  return <><StoreHeader /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\u003c') }} /><main className="store-page product-detail-page"><div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products" prefetch>Shop</Link><span>/</span>{product.name}</div><ProductDetailExperience key={product.id} product={product} recommendations={recommendations} /></main></>
 }
