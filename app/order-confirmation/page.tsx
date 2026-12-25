@@ -2,10 +2,15 @@ import Link from 'next/link'
 import StoreHeader from '@/components/store-header'
 import { formatPrice } from '@/lib/store-products'
 
-export const metadata = { title: 'Order confirmation — ORO' }
-
 export default async function OrderConfirmationPage({ searchParams }: { searchParams: Promise<{ order?: string; total?: string; paid?: string; cod?: string }> }) {
   const { order, total, paid, cod } = await searchParams
+  // Opened directly, without an order: do not claim that one was placed.
+  if (!order) return <><StoreHeader /><main className="store-page confirmation-page">
+    <h1>No order to show.</h1>
+    <p>Your placed orders are listed in your account.</p>
+    <Link href="/account" className="button-dark">View your orders</Link>
+  </main></>
+
   return <><StoreHeader /><main className="store-page confirmation-page">
     <span className="confirmation-check" aria-hidden="true">✓</span>
     <span className="section-kicker">{paid === '1' ? 'Payment received' : 'Thank you for choosing ORO'}</span>

@@ -1,19 +1,19 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, ArrowUpRight, Check, Heart, Play, Sparkles, Truck } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, Heart, Sparkles, Truck } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import StoreHeader from '@/components/store-header'
 import ProductCard from '@/components/storefront/product-card'
-import InstallAppButton from '@/components/storefront/install-app-button'
+
+import { unsplash, unsplashSet } from '@/lib/images'
 
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
 const reelPreviews = [
-  { image: '/product-linen-dress.png', alt: 'Ivory linen dress styled for an everyday outing', title: 'The easy outfit, on repeat' },
-  { image: '/product-carryall.png', alt: 'Soft tan everyday carryall bag', title: 'One bag, all day' },
-  { image: '/product-poplin-shirt.png', alt: 'Relaxed white cotton shirt with a soft drape', title: 'A softer kind of staple' },
+  { image: '/product-linen-dress.webp', alt: 'Ivory linen dress styled for an everyday outing', title: 'The easy outfit, on repeat' },
+  { image: '/product-carryall.webp', alt: 'Soft tan everyday carryall bag', title: 'One bag, all day' },
+  { image: '/product-poplin-shirt.webp', alt: 'Relaxed white cotton shirt with a soft drape', title: 'A softer kind of staple' },
 ]
 
 const isBestseller = (product: Product) => /^best[ -]?sellers?$/i.test(product.badge?.trim() ?? '')
@@ -55,7 +55,7 @@ export default function Storefront({ products }: { products: Product[] }) {
       <StoreHeader />
 
       <section id="top" className="hero" aria-label="New season collection">
-        <Image className="hero-img" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=2400&q=88" alt="A vibrant street-style fashion portrait in natural light" fill priority sizes="100vw" />
+        <img className="hero-img" src={unsplash('photo-1529139574466-a303027c1d8b', 1600)} srcSet={unsplashSet('photo-1529139574466-a303027c1d8b', [640, 960, 1600, 2400])} sizes="100vw" alt="A vibrant street-style fashion portrait in natural light" fetchPriority="high" />
         <div className="hero-shade" />
         <div className="hero-copy">
           <span className="eyebrow">The everyday, a little more you</span>
@@ -63,7 +63,7 @@ export default function Storefront({ products }: { products: Product[] }) {
           <p>Thoughtful clothes and little extras for wherever the day takes you. Made to wear on repeat, and love a little longer.</p>
           <button type="button" className="button-dark" onClick={() => jumpToShop()}>Find your everyday <ArrowRight size={15} /></button>
         </div>
-        <span className="hero-note">The new season edit · 01 / 03</span>
+        <span className="hero-note">The new season edit</span>
       </section>
 
       <div className="promise-strip" aria-label="Our promises">
@@ -90,7 +90,7 @@ export default function Storefront({ products }: { products: Product[] }) {
       </section>
 
       <section className="collection-feature" aria-label="The considered everyday edit">
-        <div className="collection-photo"><img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=1200&q=85" alt="Friends walking through the city in relaxed everyday outfits" loading="lazy" /></div>
+        <div className="collection-photo"><img src={unsplash('photo-1483985988355-763728e1935b', 1200)} srcSet={unsplashSet('photo-1483985988355-763728e1935b', [600, 900, 1200])} sizes="(max-width: 760px) 100vw, 50vw" alt="Friends walking through the city in relaxed everyday outfits" loading="lazy" /></div>
         <div className="collection-copy"><span className="section-kicker">For the days that become stories</span><h2>Wear it your way. Then wear it again.</h2><p>Easy layers, tactile details, and just enough something. Our pieces are designed to leave room for you in the outfit.</p><button type="button" className="button-light" onClick={() => jumpToShop('Clothing')}>Shop clothing <ArrowRight size={14} /></button></div>
       </section>
 
@@ -114,7 +114,6 @@ export default function Storefront({ products }: { products: Product[] }) {
             <article className="reel-card" key={reel.title}>
               <div className="reel-frame">
                 <img src={reel.image} alt={reel.alt} loading="lazy" />
-                <span className="reel-play" aria-hidden="true"><Play size={15} fill="currentColor" /></span>
                 <span className="reel-coming-soon">Video coming soon</span>
               </div>
               <div className="reel-caption"><span>ORO · REEL PREVIEW</span><h3>{reel.title}</h3></div>
@@ -123,7 +122,6 @@ export default function Storefront({ products }: { products: Product[] }) {
         </div>
       </section>
       <section className="newsletter"><h2>Letters, not noise.</h2><p>A first look at new things and little notes from us.</p><form className="newsletter-form" onSubmit={subscribe}><input name="newsletter-email" type="email" required autoComplete="email" aria-label="Email address" placeholder="Your email address" value={email} onChange={(event) => setEmail(event.target.value)} /><button type="submit" disabled={subscribing}>{subscribing ? 'Adding…' : 'Count me in'} <ArrowRight size={13} /></button></form>{newsletterMessage && <p role="status">{newsletterMessage}</p>}</section>
-      <footer className="footer"><div className="footer-top"><div><a className="footer-brand serif" href="#top">ORO</a><p className="footer-note">Thoughtful clothes and little extras for wherever the day takes you. From India, with a little love.</p><InstallAppButton /></div><div className="footer-col"><h3>Find your way</h3><Link href="/products">Shop all</Link><Link href="/products?category=Clothing">Clothing</Link><Link href="/products?category=Bags">Bags &amp; carry</Link><Link href="/products?category=Accessories">The little extras</Link></div><div className="footer-col"><h3>Here to help</h3><a href="mailto:hello@oro.store">Get in touch</a><Link href="/shipping">Shipping &amp; returns</Link><Link href="/account">Your orders</Link></div><div className="footer-col"><h3>About</h3><Link href="/about">Our story</Link><Link href="/sale">Sale</Link></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} ORO STUDIO. MADE TO BE WORN.</span><span>India · INR ₹</span></div></footer>
     </main>
   )
 }

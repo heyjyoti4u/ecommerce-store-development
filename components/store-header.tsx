@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Heart, Menu, ShoppingBag, UserRound, X } from 'lucide-react'
 import { useCart } from '@/components/storefront/cart-store'
 import CartDrawer from '@/components/storefront/cart-drawer'
@@ -15,9 +15,18 @@ export default function StoreHeader() {
   const { count, openDrawer } = useCart()
   const [open, setOpen] = useState(false)
   const [shopOpen, setShopOpen] = useState(false)
+  const [menuUsed, setMenuUsed] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [open])
 
   return <>
-    <div className="announcement">Complimentary shipping over ₹699 · A free gift on orders over ₹999</div>
+    <a className="skip-link" href="#content">Skip to content</a>
+    <div className="announcement">Free shipping from ₹699 · A free gift from ₹999</div>
 
     <header className="site-header oro-header">
       <div className="header-main oro-header-main">
@@ -34,7 +43,7 @@ export default function StoreHeader() {
         <Link className="brand serif" href="/" aria-label="ORO home">ORO</Link>
 
         <nav className="header-nav multi-nav oro-desktop-nav" aria-label="Main navigation">
-          <div className="nav-group oro-nav-group">
+          <div className="nav-group oro-nav-group" onPointerEnter={() => setMenuUsed(true)} onFocus={() => setMenuUsed(true)}>
             <Link href={productLink} prefetch className="oro-nav-trigger">Shop <span>⌄</span></Link>
 
             <div className="oro-mega-menu">
@@ -52,12 +61,12 @@ export default function StoreHeader() {
               </div>
 
               <Link className="oro-mega-feature" href={categoryLink('Clothing')}>
-                <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=1000&q=85" alt="An effortless everyday outfit styled outdoors" loading="lazy" />
+                {menuUsed && <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=600&q=75" alt="An effortless everyday outfit styled outdoors" />}
                 <span>Shop <strong>the everyday edit</strong></span>
               </Link>
 
               <Link className="oro-mega-feature" href={categoryLink('Bags')}>
-                <img src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1000&q=85" alt="A structured leather handbag in a warm neutral tone" loading="lazy" />
+                {menuUsed && <img src="https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=600&q=75" alt="A structured leather handbag in a warm neutral tone" />}
                 <span>Find your <strong>everyday carry</strong></span>
               </Link>
             </div>
@@ -112,6 +121,7 @@ export default function StoreHeader() {
         </div>
       )}
     </header>
+    <span id="content" tabIndex={-1} />
     <CartDrawer />
   </>
 }

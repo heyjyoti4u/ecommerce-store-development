@@ -9,19 +9,21 @@ import ProductQuickView from '@/components/storefront/product-quick-view'
 import WishlistButton from '@/components/storefront/wishlist-button'
 import { discountPercent } from '@/lib/promotions'
 import { getColorSwatch } from '@/lib/color-swatches'
+import { isSoldOut } from '@/lib/cart'
 
-export default function ProductCard({ product }: { product: Product }) {
+export default function ProductCard({ product, eager = false }: { product: Product; eager?: boolean }) {
   const [color, setColor] = useState(product.colors[0] ?? '')
   const [quickView, setQuickView] = useState(false)
   const images = getProductImages(product, color)
   const salePercent = discountPercent(product.price, product.oldPrice)
+  const soldOut = isSoldOut(product)
 
   return <>
     <article className="product-card">
       <div className="product-photo-wrap">
         <Link className="product-photo" href={`/products/${product.id}`} prefetch aria-label={color ? `View ${product.name} in ${color}` : `View ${product.name}`}>
-          {salePercent > 0 ? <span className="product-badge sale-badge">SALE · {salePercent}% OFF</span> : product.badge && <span className="product-badge">{product.badge}</span>}
-          <img className="product-image-primary" src={images[0] ?? product.image} alt={color ? `${product.name} in ${color}` : product.name} loading="lazy" decoding="async" />
+          {soldOut ? <span className="product-badge">Sold out</span> : salePercent > 0 ? <span className="product-badge sale-badge">SALE · {salePercent}% OFF</span> : product.badge && <span className="product-badge">{product.badge}</span>}
+          <img className="product-image-primary" src={images[0] ?? product.image} alt={color ? `${product.name} in ${color}` : product.name} width={880} height={1100} loading={eager ? 'eager' : 'lazy'} decoding="async" />
           {images[1] && <img className="product-image-hover" src={images[1]} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
         </Link>
         <WishlistButton productId={product.id} className="product-wishlist" />
@@ -29,7 +31,7 @@ export default function ProductCard({ product }: { product: Product }) {
       </div>
       <div className="product-info">
         <Link href={`/products/${product.id}`} prefetch>
-          <div className="product-name">{product.name}</div>
+          <h3 className="product-name">{product.name}</h3>
           <div className="product-category">{product.category}</div>
         </Link>
         <div className={`price ${salePercent > 0 ? 'price-on-sale' : ''}`}>{formatPrice(product.price)}{product.oldPrice && <span className="old-price">{formatPrice(product.oldPrice)}</span>}</div>

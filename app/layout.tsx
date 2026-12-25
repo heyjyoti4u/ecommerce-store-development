@@ -3,24 +3,10 @@ import './globals.css'
 import { CartProvider } from '@/components/storefront/cart-store'
 import { WishlistProvider } from '@/components/storefront/wishlist-store'
 import { siteUrl } from '@/lib/site'
+import SiteFooter from '@/components/site-footer'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  openGraph: {
-    type: 'website',
-    locale: 'en_IN',
-    url: '/',
-    siteName: 'ORO',
-    title: 'ORO — Everyday clothes & considered accessories',
-    description: 'Thoughtfully chosen clothes, bags and accessories for everyday.',
-    images: [{ url: '/oro-app-icon-512.png', width: 512, height: 512, alt: 'ORO' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'ORO — Everyday clothes & considered accessories',
-    description: 'Thoughtfully chosen clothes, bags and accessories for everyday.',
-    images: ['/oro-app-icon-512.png'],
-  },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
   title: 'ORO — Everyday clothes & considered accessories',
   description: 'Shop thoughtfully made clothes, bags and accessories from ORO. Enjoy free shipping on orders of ₹699+ and choose a complimentary gift at ₹999+.',
@@ -48,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en-IN" className="bg-background">
       <body className="antialiased">
-        <CartProvider><WishlistProvider>{children}</WishlistProvider></CartProvider>
+        <CartProvider><WishlistProvider>{children}<SiteFooter /></WishlistProvider></CartProvider>
       </body>
     </html>
   )

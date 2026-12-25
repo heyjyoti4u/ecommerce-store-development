@@ -41,3 +41,16 @@ export function reconcileCart(items: CartLine[], live: Product[], requested: Set
     return max ? [{ ...line, product, quantity: Math.min(max, line.quantity) }] : []
   })
 }
+
+/** The first colour and size that can actually be bought, so pages do not open on a sold-out option. */
+export function firstAvailableVariant(product: Product) {
+  const colors = product.colors.length ? product.colors : ['']
+  const sizes = product.sizes.length ? product.sizes : ['']
+  for (const color of colors) for (const size of sizes) if (maxAllowed(product, size, color) > 0) return { color, size }
+  return { color: colors[0], size: sizes[0] }
+}
+
+export function isSoldOut(product: Product) {
+  const { color, size } = firstAvailableVariant(product)
+  return maxAllowed(product, size, color) === 0
+}

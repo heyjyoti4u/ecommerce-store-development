@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import type { Product } from '@/lib/store-products'
 import { freeGiftIds } from '@/lib/promotions'
+import { optimizedImage } from '@/lib/images'
 
 function getSupabaseConfig() {
   const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL
@@ -74,10 +75,10 @@ export const getCatalog = cache(async (): Promise<Product[]> => {
     category: row.category,
     price: Number(row.price),
     oldPrice: row.old_price ? Number(row.old_price) : undefined,
-    image: row.image,
+    image: optimizedImage(row.image),
     hoverImage: undefined,
-    variantImages: row.variant_images ?? undefined,
-    galleryImages: toOptions(row.gallery_images),
+    variantImages: row.variant_images ? Object.fromEntries(Object.entries(row.variant_images as Record<string, unknown>).map(([color, images]) => [color, toOptions(images).map(optimizedImage)])) : undefined,
+    galleryImages: toOptions(row.gallery_images).map(optimizedImage),
     alt: row.alt,
     description: row.description,
     sizes: toOptions(row.sizes),

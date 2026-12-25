@@ -1,16 +1,21 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X, ShoppingBag } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { formatPrice, getProductImages } from '@/lib/store-products'
 import { useCart } from '@/components/storefront/cart-store'
 import { getVariantStock } from '@/components/storefront/stock'
 import { getColorSwatch } from '@/lib/color-swatches'
+import { useDialogFocus } from '@/components/storefront/use-dialog-focus'
+import { firstAvailableVariant } from '@/lib/cart'
 
 export default function ProductQuickView({ product, onClose }: { product: Product; onClose: () => void }) {
-  const [color, setColor] = useState(product.colors[0] ?? '')
-  const [size, setSize] = useState(product.sizes[0] ?? '')
+  const [initial] = useState(() => firstAvailableVariant(product))
+  const [color, setColor] = useState(initial.color)
+  const [size, setSize] = useState(initial.size)
+  const dialogRef = useRef<HTMLElement>(null)
+  useDialogFocus(dialogRef, true)
   const { add, openDrawer } = useCart()
   const images = getProductImages(product, color)
   const variantStock = getVariantStock(product, size, color)
@@ -25,7 +30,7 @@ export default function ProductQuickView({ product, onClose }: { product: Produc
   }, [onClose])
 
   return <div className="quick-view-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="quick-view-modal" role="dialog" aria-modal="true" aria-labelledby="quick-view-title">
+    <section ref={dialogRef} tabIndex={-1} className="quick-view-modal" role="dialog" aria-modal="true" aria-labelledby="quick-view-title">
       <button className="quick-view-close" type="button" aria-label="Close quick view" onClick={onClose}><X size={20} /></button>
       <div className="quick-view-image"><img src={images[0] ?? product.image} alt={product.alt} /></div>
       <div className="quick-view-content">

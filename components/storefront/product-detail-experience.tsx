@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ShoppingBag, Heart, Truck, RotateCcw, ShieldCheck, Gift } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { formatPrice, getProductImages } from '@/lib/store-products'
@@ -8,12 +8,13 @@ import { useCart } from '@/components/storefront/cart-store'
 import ProductCard from '@/components/storefront/product-card'
 import WishlistButton from '@/components/storefront/wishlist-button'
 import { getVariantStock } from '@/components/storefront/stock'
+import { firstAvailableVariant } from '@/lib/cart'
 import { discountPercent, FREE_GIFT_THRESHOLD, freeGifts } from '@/lib/promotions'
 import { getColorSwatch } from '@/lib/color-swatches'
 
 export default function ProductDetailExperience({ product, recommendations }: { product: Product; recommendations: Product[] }) {
-  const [color, setColor] = useState(product.colors[0] ?? '')
-  const [size, setSize] = useState(product.sizes[0] ?? '')
+  const [color, setColor] = useState(() => firstAvailableVariant(product).color)
+  const [size, setSize] = useState(() => firstAvailableVariant(product).size)
   const [activeImage, setActiveImage] = useState(0)
   const { add, openDrawer } = useCart()
   const images = getProductImages(product, color)
@@ -24,12 +25,6 @@ export default function ProductDetailExperience({ product, recommendations }: { 
   const canAddToBag = (!hasColors || Boolean(color)) && (!hasSizes || Boolean(size)) && (variantStock === null || variantStock > 0)
   const imageIndex = Math.min(activeImage, Math.max(images.length - 1, 0))
 
-  useEffect(() => {
-    setColor(product.colors[0] ?? '')
-    setSize(product.sizes[0] ?? '')
-    setActiveImage(0)
-  }, [product.id, product.colors, product.sizes])
-
   function selectColor(value: string) {
     setColor(value)
     setActiveImage(0)
@@ -38,7 +33,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
   return <>
     <div className="product-detail-layout">
       <div className="detail-gallery">
-        <div className="product-detail-image"><img src={images[imageIndex] ?? product.image} alt={product.alt || product.name} /></div>
+        <div className="product-detail-image"><img src={images[imageIndex] ?? product.image} alt={product.alt || product.name} width={880} height={1100} fetchPriority="high" /></div>
         {images.length > 1 && <div className="detail-thumbnails" role="group" aria-label="Product photos">
           {images.map((image, index) => <button type="button" key={`${image}-${index}`} className={`detail-thumbnail ${imageIndex === index ? 'is-active' : ''}`} aria-label={`View product photo ${index + 1}`} aria-pressed={imageIndex === index} onClick={() => setActiveImage(index)}><img src={image} alt="" /></button>)}
         </div>}
@@ -72,7 +67,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
           <button className="button-dark full-width detail-add" type="button" disabled={!canAddToBag} onClick={() => { add(product, size, color); openDrawer() }}><ShoppingBag size={16} /> Add to bag · {formatPrice(product.price)}</button>
           <WishlistButton productId={product.id} className="detail-wishlist detail-wishlist-bar" />
         </div>
-        <p className="detail-assurance-line">Complimentary shipping at ₹699+ <span>·</span> Cash on delivery available</p>
+        <p className="detail-assurance-line">Free shipping from ₹699 <span>·</span> Cash on delivery available</p>
       </section>
     </div>
 
@@ -94,8 +89,9 @@ export default function ProductDetailExperience({ product, recommendations }: { 
         <div className="product-info-accordion-content"><p>{[product.fitType ? 'Fit: ' + product.fitType : '', product.fabric ? 'Fabric: ' + product.fabric : '', product.fabricGsm ? product.fabricGsm + ' GSM' : ''].filter(Boolean).join(' · ')}</p></div>
       </details>}
 
+      <h2 className="sr-only">Delivery, returns and payment</h2>
       <div className="product-service-grid">
-        <article className="product-service-card"><Truck size={19}/><div><h3>Shipping & delivery</h3><p>Complimentary shipping on orders above ₹699. Orders are typically delivered within 7 days.</p></div></article>
+        <article className="product-service-card"><Truck size={19}/><div><h3>Shipping & delivery</h3><p>Complimentary shipping on orders of ₹699 or more. Orders are typically delivered within 7 days.</p></div></article>
         <article className="product-service-card"><RotateCcw size={19}/><div><h3>Returns & exchanges</h3><p>Eligible unworn items can be returned within 7 days of delivery. Contact us to get started.</p></div></article>
         <article className="product-service-card"><ShieldCheck size={19}/><div><h3>Secure checkout</h3><p>Secure online payments and cash on delivery are available at checkout.</p></div></article>
       </div>

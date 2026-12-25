@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Private checkout page — ORO',
+  title: 'Checkout — ORO',
   robots: { index: false, follow: false, noarchive: true },
 }
 

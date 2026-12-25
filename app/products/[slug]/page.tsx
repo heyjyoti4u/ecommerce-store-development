@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import StoreHeader from '@/components/store-header'
 import ProductDetailExperience from '@/components/storefront/product-detail-experience'
 import { getCatalog, getProduct } from '@/lib/catalog'
-import { siteUrl } from '@/lib/site'
+import JsonLd from '@/components/json-ld'
+import { absoluteUrl, breadcrumbSchema, pageMetadata } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -11,12 +12,8 @@ export const revalidate = 0
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const product = await getProduct(slug)
-  return {
-    title: product ? `${product.name} — ORO` : 'Product — ORO',
-    description: product?.description ?? 'Shop ORO everyday essentials.',
-    alternates: { canonical: product ? `/products/${product.id}` : '/products' },
-    openGraph: product ? { type: 'website', title: `${product.name} — ORO`, description: product.description, images: [{ url: product.image, alt: product.alt }] } : undefined,
-  }
+  if (!product) return { title: 'Product not found — ORO', robots: { index: false } }
+  return pageMetadata({ title: `${product.name} — ORO`, description: product.description.slice(0, 160), path: `/products/${product.id}`, image: { url: product.image, alt: product.alt } })
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -33,17 +30,18 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     '@type': 'Product',
     name: product.name,
     description: product.description,
-    image: [product.image, ...(product.galleryImages ?? [])].map((image) => image.startsWith('http') ? image : new URL(image, siteUrl).toString()),
+    image: [product.image, ...(product.galleryImages ?? [])].map((image) => absoluteUrl(image)),
     sku: product.id,
     brand: { '@type': 'Brand', name: 'ORO' },
     offers: {
       '@type': 'Offer',
-      url: new URL(`/products/${product.id}`, siteUrl).toString(),
+      url: absoluteUrl(`/products/${product.id}`),
       priceCurrency: 'INR',
       price: product.price,
       itemCondition: 'https://schema.org/NewCondition',
       availability: Object.values(product.inventory ?? {}).length && Object.values(product.inventory ?? {}).every((stock) => stock <= 0) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
     },
   }
-  return <><StoreHeader /><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\u003c') }} /><main className="store-page product-detail-page"><div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products" prefetch>Shop</Link><span>/</span>{product.name}</div><ProductDetailExperience key={product.id} product={product} recommendations={recommendations} /></main></>
+  const trail = [{ name: 'Home', path: '/' }, { name: 'Shop', path: '/products' }, { name: product.name, path: `/products/${product.id}` }]
+  return <><StoreHeader /><JsonLd data={productSchema} /><JsonLd data={breadcrumbSchema(trail)} /><main className="store-page product-detail-page"><div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products" prefetch>Shop</Link><span>/</span>{product.name}</div><ProductDetailExperience key={product.id} product={product} recommendations={recommendations} /></main></>
 }

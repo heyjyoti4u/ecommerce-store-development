@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, X } from 'lucide-react'
+import { useDialogFocus } from '@/components/storefront/use-dialog-focus'
 import { cartKey, useCart } from '@/components/storefront/cart-store'
 import { formatPrice, getProductImages } from '@/lib/store-products'
 import type { Product } from '@/lib/store-products'
@@ -16,6 +17,8 @@ export default function CartDrawer() {
   const recommendationSlider = useRef<HTMLDivElement>(null)
   const [recommendations, setRecommendations] = useState<Product[]>([])
   const shipping = shippingFor(subtotal)
+  const dialogRef = useRef<HTMLElement>(null)
+  useDialogFocus(dialogRef, drawerOpen)
   // Refetch suggestions when the set of products changes, not on every quantity change.
   const excluded = [...new Set(items.map((item) => item.product.id))].sort().join(',')
 
@@ -59,7 +62,7 @@ export default function CartDrawer() {
 
   return (
     <div className="overlay cart-drawer-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeDrawer() }}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
+      <aside ref={dialogRef} tabIndex={-1} className="drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
         <div className="drawer-head">
           <h2 id="cart-drawer-title">Your bag <span className="cart-drawer-count">({count})</span></h2>
           <button className="close-button" type="button" aria-label="Close bag" onClick={closeDrawer}><X size={18} /></button>
