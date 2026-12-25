@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     display: 'standalone',
     orientation: 'portrait-primary',
     background_color: '#f8f7f3',
-    theme_color: '#29382f',
+    theme_color: '#2f2a26',
     categories: ['shopping', 'lifestyle'],
     icons: [
       { src: '/oro-app-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

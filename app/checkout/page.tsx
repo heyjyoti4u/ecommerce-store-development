@@ -261,7 +261,7 @@ export default function CheckoutPage() {
       description: `Order ${result.orderNumber}`,
       prefill: { name: result.customer.name, email: result.customer.email, contact: result.customer.phone },
       notes: { order_number: result.orderNumber },
-      theme: { color: '#24382f' },
+      theme: { color: '#2d2824' },
       modal: { ondismiss: () => setError('Payment window closed. Resume the payment or cancel the unpaid order below.') },
       handler: async (payment: RazorpayCheckoutResponse) => {
         try {
