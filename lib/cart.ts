@@ -1,4 +1,4 @@
-import type { Product } from './store-products'
+import type { Product } from './store-products.ts'
 
 export type CartLine = { product: Product; size: string; color: string; quantity: number }
 

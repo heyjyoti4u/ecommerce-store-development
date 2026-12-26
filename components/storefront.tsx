@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, ArrowUpRight, Check, Heart, Sparkles, Truck } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
+import { isBestseller } from '@/lib/filters'
 import StoreHeader from '@/components/store-header'
 import ProductCard from '@/components/storefront/product-card'
 
@@ -16,7 +17,6 @@ const reelPreviews = [
   { image: '/product-poplin-shirt.webp', alt: 'Relaxed white cotton shirt with a soft drape', title: 'A softer kind of staple' },
 ]
 
-const isBestseller = (product: Product) => /^best[ -]?sellers?$/i.test(product.badge?.trim() ?? '')
 
 export default function Storefront({ products }: { products: Product[] }) {
   const [category, setCategory] = useState('Everything')

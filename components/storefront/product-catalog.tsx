@@ -2,35 +2,75 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { SlidersHorizontal, X } from 'lucide-react'
 import ProductCard from '@/components/storefront/product-card'
 import type { Product } from '@/lib/store-products'
+import { activeFilterCount, filterProducts, noFilters, priceBands, sortOptions, sortProducts, type Filters, type SortId } from '@/lib/filters'
+import { getColorSwatch } from '@/lib/color-swatches'
 
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
+const unique = (values: string[]) => [...new Set(values)]
 
 export default function ProductCatalog({ products, initialCategory = 'Everything', linked = false }: { products: Product[]; initialCategory?: string; linked?: boolean }) {
   const [category, setCategory] = useState(categories.includes(initialCategory) ? initialCategory : 'Everything')
   const [query, setQuery] = useState('')
-  const visible = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase()
-    return products.filter((product) => {
-      const matchesCategory = category === 'Everything' || product.category === category
-      const matchesQuery = !normalizedQuery || `${product.name} ${product.category}`.toLocaleLowerCase().includes(normalizedQuery)
-      return matchesCategory && matchesQuery
-    })
-  }, [category, products, query])
+  const [sort, setSort] = useState<SortId>('featured')
+  const [filters, setFilters] = useState<Filters>(noFilters)
+  const [open, setOpen] = useState(false)
 
-  return <>
-    <div className="catalog-controls">
-      <nav className="category-row" aria-label="Product categories">
-        {categories.map((name) => linked
-          // Real links on the shop page, so each category has its own address.
-          ? <Link key={name} href={name === 'Everything' ? '/products' : `/products?category=${name}`} scroll={false} className={`category-chip ${category === name ? 'is-active' : ''}`} aria-current={category === name ? 'page' : undefined}>{name}</Link>
-          : <button key={name} type="button" className={`category-chip ${category === name ? 'is-active' : ''}`} aria-pressed={category === name} onClick={() => setCategory(name)}>{name}</button>)}
-      </nav>
-      <label className="catalog-search">Search collection<input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search pieces" /></label>
+  const inCategory = useMemo(() => products.filter((product) => category === 'Everything' || product.category === category), [products, category])
+  const sizes = useMemo(() => unique(inCategory.flatMap((product) => product.sizes)), [inCategory])
+  const colors = useMemo(() => unique(inCategory.flatMap((product) => product.colors)), [inCategory])
+  const visible = useMemo(() => {
+    const text = query.trim().toLocaleLowerCase()
+    const matching = filterProducts(inCategory, filters).filter((product) => !text || `${product.name} ${product.category}`.toLocaleLowerCase().includes(text))
+    return sortProducts(matching, sort)
+  }, [inCategory, filters, query, sort])
+  const active = activeFilterCount(filters)
+
+  const toggle = (group: 'prices' | 'sizes' | 'colors', value: string) => setFilters((current) => ({ ...current, [group]: current[group].includes(value) ? current[group].filter((item) => item !== value) : [...current[group], value] }))
+  const check = (label: string, checked: boolean, onChange: () => void, swatch?: string) => <label className="filter-option" key={label}><input type="checkbox" checked={checked} onChange={onChange} />{swatch && <i style={{ background: swatch }} aria-hidden="true" />}{label}</label>
+
+  return <div className="catalog">
+    <nav className="category-row" aria-label="Product categories">
+      {categories.map((name) => linked
+        // Real links on the shop page, so each category has its own address.
+        ? <Link key={name} href={name === 'Everything' ? '/products' : `/products?category=${name}`} scroll={false} className={`category-chip ${category === name ? 'is-active' : ''}`} aria-current={category === name ? 'page' : undefined}>{name}</Link>
+        : <button key={name} type="button" className={`category-chip ${category === name ? 'is-active' : ''}`} aria-pressed={category === name} onClick={() => { setCategory(name); setFilters(noFilters) }}>{name}</button>)}
+    </nav>
+
+    <div className="catalog-toolbar">
+      <button type="button" className="filter-toggle" aria-expanded={open} aria-controls="catalog-filters" onClick={() => setOpen((value) => !value)}>
+        {open ? 'Hide filters' : 'Show filters'}{active > 0 && ` (${active})`} <SlidersHorizontal size={14} />
+      </button>
+      <input className="catalog-search-input" type="search" aria-label="Search collection" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" />
+      <p className="catalog-result-count" aria-live="polite">{visible.length} {visible.length === 1 ? 'Result' : 'Results'}</p>
+      <select className="catalog-sort" aria-label="Sort products" value={sort} onChange={(event) => setSort(event.target.value as SortId)}>
+        {sortOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+      </select>
     </div>
-    <p className="catalog-result-count" aria-live="polite">{visible.length} {visible.length === 1 ? 'piece' : 'pieces'}</p>
-    <h2 className="sr-only">Products</h2>
-    {visible.length ? <div className="product-grid">{visible.map((product, index) => <ProductCard key={product.id} product={product} eager={index < 4} />)}</div> : <p className="catalog-empty">No pieces found. Try another category or search.</p>}
-  </>
+
+    <div className={`catalog-body ${open ? 'has-filters' : ''}`}>
+      {open && <aside className="catalog-filters" id="catalog-filters" aria-label="Filters">
+        <div className="filter-head"><strong>Filters</strong><button type="button" onClick={() => setOpen(false)} aria-label="Close filters"><X size={18} /></button></div>
+        <fieldset><legend>Highlights</legend>
+          {check('Best selling', filters.bestsellers, () => setFilters((current) => ({ ...current, bestsellers: !current.bestsellers })))}
+          {check('On sale', filters.onSale, () => setFilters((current) => ({ ...current, onSale: !current.onSale })))}
+          {check('In stock only', filters.inStock, () => setFilters((current) => ({ ...current, inStock: !current.inStock })))}
+        </fieldset>
+        <fieldset><legend>Price</legend>{priceBands.map((band) => check(band.label, filters.prices.includes(band.id), () => toggle('prices', band.id)))}</fieldset>
+        {sizes.length > 0 && <fieldset><legend>Size</legend>{sizes.map((size) => check(size, filters.sizes.includes(size), () => toggle('sizes', size)))}</fieldset>}
+        {colors.length > 0 && <fieldset><legend>Colour</legend>{colors.map((color) => check(color, filters.colors.includes(color), () => toggle('colors', color), getColorSwatch(color)))}</fieldset>}
+        <div className="filter-actions">
+          <button type="button" className="filter-clear" disabled={!active} onClick={() => setFilters(noFilters)}>Clear all</button>
+          <button type="button" className="button-dark filter-apply" onClick={() => setOpen(false)}>View {visible.length}</button>
+        </div>
+      </aside>}
+      <div className="catalog-results">
+        <h2 className="sr-only">Products</h2>
+        {visible.length ? <div className="product-grid">{visible.map((product, index) => <ProductCard key={product.id} product={product} eager={index < 4} />)}</div>
+          : <p className="catalog-empty">No pieces match. <button type="button" className="filter-clear" onClick={() => { setFilters(noFilters); setQuery('') }}>Clear filters</button></p>}
+      </div>
+    </div>
+  </div>
 }

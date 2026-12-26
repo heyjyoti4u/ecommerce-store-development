@@ -10,6 +10,7 @@ import WishlistButton from '@/components/storefront/wishlist-button'
 import { discountPercent } from '@/lib/promotions'
 import { getColorSwatch } from '@/lib/color-swatches'
 import { isSoldOut } from '@/lib/cart'
+import { isBestseller } from '@/lib/filters'
 
 export default function ProductCard({ product, eager = false }: { product: Product; eager?: boolean }) {
   const [color, setColor] = useState(product.colors[0] ?? '')
@@ -22,7 +23,12 @@ export default function ProductCard({ product, eager = false }: { product: Produ
     <article className="product-card">
       <div className="product-photo-wrap">
         <Link className="product-photo" href={`/products/${product.id}`} prefetch aria-label={color ? `View ${product.name} in ${color}` : `View ${product.name}`}>
-          {soldOut ? <span className="product-badge">Sold out</span> : salePercent > 0 ? <span className="product-badge sale-badge">SALE · {salePercent}% OFF</span> : product.badge && <span className="product-badge">{product.badge}</span>}
+          <span className="card-badges">
+            {soldOut && <span className="product-badge">Sold out</span>}
+            {!soldOut && salePercent > 0 && <span className="product-badge sale-badge">{salePercent}% off</span>}
+            {!soldOut && salePercent === 0 && product.badge && !isBestseller(product) && <span className="product-badge">{product.badge}</span>}
+          </span>
+          {isBestseller(product) && <span className="product-badge bestseller-badge">Best seller</span>}
           <img className="product-image-primary" src={images[0] ?? product.image} alt={color ? `${product.name} in ${color}` : product.name} width={880} height={1100} loading={eager ? 'eager' : 'lazy'} decoding="async" />
           {images[1] && <img className="product-image-hover" src={images[1]} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
         </Link>

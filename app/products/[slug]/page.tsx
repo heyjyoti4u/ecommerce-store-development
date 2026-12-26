@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import StoreHeader from '@/components/store-header'
 import ProductDetailExperience from '@/components/storefront/product-detail-experience'
@@ -43,5 +42,5 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     },
   }
   const trail = [{ name: 'Home', path: '/' }, { name: 'Shop', path: '/products' }, { name: product.name, path: `/products/${product.id}` }]
-  return <><StoreHeader /><JsonLd data={productSchema} /><JsonLd data={breadcrumbSchema(trail)} /><main className="store-page product-detail-page"><div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products" prefetch>Shop</Link><span>/</span>{product.name}</div><ProductDetailExperience key={product.id} product={product} recommendations={recommendations} /></main></>
+  return <><StoreHeader /><JsonLd data={productSchema} /><JsonLd data={breadcrumbSchema(trail)} /><main className="store-page product-detail-page"><ProductDetailExperience key={product.id} product={product} recommendations={recommendations} /></main></>
 }

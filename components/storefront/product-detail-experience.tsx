@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { ShoppingBag, Heart, Truck, RotateCcw, ShieldCheck, Gift } from 'lucide-react'
+import Link from 'next/link'
+import { useRef, useState } from 'react'
+import { Truck, RotateCcw, ShieldCheck, Gift } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { formatPrice, getProductImages } from '@/lib/store-products'
 import { useCart } from '@/components/storefront/cart-store'
@@ -16,6 +17,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
   const [color, setColor] = useState(() => firstAvailableVariant(product).color)
   const [size, setSize] = useState(() => firstAvailableVariant(product).size)
   const [activeImage, setActiveImage] = useState(0)
+  const touchStart = useRef(0)
   const { add, openDrawer } = useCart()
   const images = getProductImages(product, color)
   const hasColors = product.colors.length > 0
@@ -31,27 +33,33 @@ export default function ProductDetailExperience({ product, recommendations }: { 
   }
 
   return <>
-    <div className="product-detail-layout">
-      <div className="detail-gallery">
-        <div className="product-detail-image"><img src={images[imageIndex] ?? product.image} alt={product.alt || product.name} width={880} height={1100} fetchPriority="high" /></div>
-        {images.length > 1 && <div className="detail-thumbnails" role="group" aria-label="Product photos">
-          {images.map((image, index) => <button type="button" key={`${image}-${index}`} className={`detail-thumbnail ${imageIndex === index ? 'is-active' : ''}`} aria-label={`View product photo ${index + 1}`} aria-pressed={imageIndex === index} onClick={() => setActiveImage(index)}><img src={image} alt="" /></button>)}
+    <div className="pdp">
+      <div className="pdp-gallery">
+        <div className="pdp-stage"
+          onTouchStart={(event) => { touchStart.current = event.touches[0].clientX }}
+          onTouchEnd={(event) => {
+            const moved = event.changedTouches[0].clientX - touchStart.current
+            if (Math.abs(moved) > 45) setActiveImage(Math.min(images.length - 1, Math.max(0, imageIndex + (moved < 0 ? 1 : -1))))
+          }}>
+          <img src={images[imageIndex] ?? product.image} alt={product.alt || product.name} width={880} height={1100} fetchPriority="high" />
+        </div>
+        {images.length > 1 && <div className="pdp-dots" role="group" aria-label="Product photos">
+          {images.map((image, index) => <button type="button" key={`${image}-${index}`} className={imageIndex === index ? 'is-active' : ''} aria-label={`View product photo ${index + 1}`} aria-pressed={imageIndex === index} onClick={() => setActiveImage(index)}><img src={image} alt="" loading="lazy" /></button>)}
         </div>}
       </div>
 
       <section className="product-detail-copy">
-        <span className="section-kicker">{product.category} · ORO everyday</span>
+        <nav className="store-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span>/</span><Link href="/products">Shop</Link><span>/</span><Link href={`/products?category=${product.category}`}>{product.category}</Link></nav>
+        {product.badge && <span className="pdp-tag">{product.badge}</span>}
         <h1>{product.name}</h1>
         <p className={`detail-price ${salePercent > 0 ? 'price-on-sale' : ''}`}>{formatPrice(product.price)}{product.oldPrice && <s>{formatPrice(product.oldPrice)}</s>}{salePercent > 0 && <span className="detail-discount-label">{salePercent}% OFF</span>}</p>
         <p className="detail-description">{product.description}</p>
-        {product.badge && <p className="detail-note">{product.badge}</p>}
-        {salePercent > 0 && <p className="detail-sale-note">SALE · You save {formatPrice((product.oldPrice ?? product.price) - product.price)}</p>}
 
         <div className="product-options">
           {product.colors.length > 0 && <>
-            <span className="option-label">Colour · {color || 'Choose a colour'}</span>
+            <span className="option-label">{color || 'Choose a colour'}</span>
             <div className="option-row" role="group" aria-label="Choose a colour">
-              {product.colors.map((value) => <button key={value} type="button" className={`color-dot detail-color-swatch ${color === value ? 'is-selected' : ''}`} style={{ background: getColorSwatch(value) }} aria-label={value} title={value} aria-pressed={color === value} onClick={() => selectColor(value)} />)}
+              {product.colors.map((value) => <button key={value} type="button" className={`pdp-swatch ${color === value ? 'is-selected' : ''}`} aria-label={value} title={value} aria-pressed={color === value} onClick={() => selectColor(value)}><i style={{ background: getColorSwatch(value) }} /></button>)}
             </div>
           </>}
           {product.sizes.length > 0 && <>
@@ -63,11 +71,15 @@ export default function ProductDetailExperience({ product, recommendations }: { 
         </div>
 
         {variantStock === 0 && <p className="detail-note" role="status">This variant is currently out of stock.</p>}
-        <div className="detail-purchase-actions">
-          <button className="button-dark full-width detail-add" type="button" disabled={!canAddToBag} onClick={() => { add(product, size, color); openDrawer() }}><ShoppingBag size={16} /> Add to bag · {formatPrice(product.price)}</button>
-          <WishlistButton productId={product.id} className="detail-wishlist detail-wishlist-bar" />
+        <div className="pdp-actions">
+          <button className="button-dark detail-add" type="button" disabled={!canAddToBag} onClick={() => { add(product, size, color); openDrawer() }}>Add to bag</button>
+          <WishlistButton productId={product.id} className="pdp-heart" />
         </div>
-        <p className="detail-assurance-line">Free shipping from ₹699 <span>·</span> Cash on delivery available</p>
+        <ul className="pdp-assurances">
+          <li><Truck size={16} /> Free shipping from ₹699</li>
+          <li><RotateCcw size={16} /> 7-day returns</li>
+          <li><ShieldCheck size={16} /> Cash on delivery available</li>
+        </ul>
       </section>
     </div>
 

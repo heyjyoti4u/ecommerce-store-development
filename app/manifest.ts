@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'portrait-primary',
-    background_color: '#f8f7f3',
-    theme_color: '#2f2a26',
+    background_color: '#f6f6f6',
+    theme_color: '#111111',
     categories: ['shopping', 'lifestyle'],
     icons: [
       { src: '/oro-app-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
