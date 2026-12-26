@@ -111,7 +111,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
       <section className="detail-offers detail-wide-offers" aria-label="Current offers">
         <div className="detail-offer-heading"><span className="section-kicker"><Gift size={13}/> A little something extra</span><span>Complimentary gift on ₹{FREE_GIFT_THRESHOLD}+</span></div>
         <p>Choose one of four little extras when your bag reaches {formatPrice(FREE_GIFT_THRESHOLD)}.</p>
-        <div className="detail-gift-preview">{freeGifts.map((gift) => <div className="detail-gift-preview-item" key={gift.id}><img src={gift.image} alt={gift.alt}/><span>{gift.name}</span></div>)}</div>
+        <div className="detail-gift-preview">{freeGifts.map((gift) => <div className="detail-gift-preview-item" key={gift.id}><img loading="lazy" decoding="async" src={gift.image} alt={gift.alt}/><span>{gift.name}</span></div>)}</div>
       </section>
       <p className="product-contact-line">Need a hand? <a href="mailto:hello@oro.store">Talk to our team</a></p>
     </section>

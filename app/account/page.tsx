@@ -144,6 +144,8 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
   const [profile, setProfile] = useState<Profile | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [cancellingOrder, setCancellingOrder] = useState('')
+  const [hasMoreOrders, setHasMoreOrders] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [form, setForm] = useState({ full_name: firebaseUser.displayName || '', phone: firebaseUser.phoneNumber || '', address: '', city: '', state: '', postal_code: '' })
   const [editing, setEditing] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -155,7 +157,8 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
     setLoading(true); setError('')
     try {
       const token = await firebaseUser.getIdToken()
-      const response = await fetch('/api/account/data', {
+      // A reload keeps as many orders on screen as were already there.
+      const response = await fetch(`/api/account/data?limit=${Math.max(10, orders.length)}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       })
@@ -165,12 +168,26 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
       setProfile(row)
       setForm({ full_name: row.full_name || firebaseUser.displayName || '', phone: row.phone || firebaseUser.phoneNumber || '', address: row.address || '', city: row.city || '', state: row.state || '', postal_code: row.postal_code || '' })
       setOrders(result.orders || [])
+      setHasMoreOrders(Boolean(result.hasMoreOrders))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load your customer profile.')
     } finally { setLoading(false) }
   }
 
   useEffect(() => { void load() }, [firebaseUser.uid])
+
+  async function loadMore() {
+    setLoadingMore(true); setError('')
+    try {
+      const token = await firebaseUser.getIdToken()
+      const response = await fetch(`/api/account/data?offset=${orders.length}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'Could not load older orders.')
+      setOrders((current) => [...current, ...(result.orders as Order[]).filter((order) => !current.some((shown) => shown.id === order.id))])
+      setHasMoreOrders(Boolean(result.hasMoreOrders))
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not load older orders.') }
+    finally { setLoadingMore(false) }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!profile) return
@@ -257,6 +274,7 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
           {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
           {order.status === 'cancelled' && ['paid','refund_pending'].includes(order.payment_status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Checking…' : 'Check refund status'}</button>}
         </article>)}</div>}
+        {!loading && hasMoreOrders && <button className="verification-back" type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore ? 'Loading…' : 'Show older orders'}</button>}
       </section>
     </div>
   </main></>

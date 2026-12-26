@@ -165,6 +165,10 @@ export async function GET(request: Request) {
   if (authError) return authError
   if (!user) return response({ error: 'Sign in to view your account.' }, 401)
 
+  const query = new URL(request.url).searchParams
+  const offset = Math.max(0, Math.floor(Number(query.get('offset')) || 0))
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(query.get('limit')) || 10)))
+
   try {
     const database = getSupabaseServiceClient()
     const profile = await getOrCreateProfile(database, user)
@@ -173,10 +177,14 @@ export async function GET(request: Request) {
       .select('id,order_number,total,status,payment_status,payment_method,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)')
       .eq('customer_id', profile.id)
       .order('created_at', { ascending: false })
+      .order('id')
+      .range(offset, offset + limit) // one extra row tells whether older orders exist
 
     if (orderError) throw orderError
+    const hasMoreOrders = (orderRows ?? []).length > limit
+    const page = (orderRows ?? []).slice(0, limit)
 
-    const orderIds = (orderRows ?? []).map((order: { id: string }) => order.id)
+    const orderIds = page.map((order: { id: string }) => order.id)
     const { data: historyRows, error: historyError } = orderIds.length
       ? await database
           .from('order_status_history')
@@ -193,12 +201,12 @@ export async function GET(request: Request) {
       historyByOrder.set(event.order_id, [...(historyByOrder.get(event.order_id) ?? []), event])
     }
 
-    const orders = (orderRows ?? []).map((order: { id: string }) => ({
+    const orders = page.map((order: { id: string }) => ({
       ...order,
       status_history: historyByOrder.get(order.id) ?? [],
     }))
 
-    return response({ profile, orders })
+    return response({ profile, orders, hasMoreOrders })
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : ''
     const lowerMessage = message.toLowerCase()

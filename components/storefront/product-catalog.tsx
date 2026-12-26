@@ -9,6 +9,7 @@ import { activeFilterCount, filterProducts, noFilters, priceBands, sortOptions, 
 import { getColorSwatch } from '@/lib/color-swatches'
 
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
+const pageSize = 24
 const unique = (values: string[]) => [...new Set(values)]
 
 export default function ProductCatalog({ products, initialCategory = 'Everything', linked = false }: { products: Product[]; initialCategory?: string; linked?: boolean }) {
@@ -17,6 +18,7 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
   const [sort, setSort] = useState<SortId>('featured')
   const [filters, setFilters] = useState<Filters>(noFilters)
   const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState(pageSize)
 
   const inCategory = useMemo(() => products.filter((product) => category === 'Everything' || product.category === category), [products, category])
   const sizes = useMemo(() => unique(inCategory.flatMap((product) => product.sizes)), [inCategory])
@@ -68,8 +70,9 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
       </aside>}
       <div className="catalog-results">
         <h2 className="sr-only">Products</h2>
-        {visible.length ? <div className="product-grid">{visible.map((product, index) => <ProductCard key={product.id} product={product} eager={index < 4} />)}</div>
+        {visible.length ? <div className="product-grid">{visible.slice(0, shown).map((product, index) => <ProductCard key={product.id} product={product} eager={index < 4} />)}</div>
           : <p className="catalog-empty">No pieces match. <button type="button" className="filter-clear" onClick={() => { setFilters(noFilters); setQuery('') }}>Clear filters</button></p>}
+        {visible.length > shown && <button type="button" className="filter-toggle catalog-more" onClick={() => setShown((value) => value + pageSize)}>Show more</button>}
       </div>
     </div>
   </div>

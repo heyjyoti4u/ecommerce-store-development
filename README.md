@@ -74,3 +74,10 @@ Shipping is free from ₹699 (otherwise ₹150). One complimentary gift from ₹
   `NEXT_PUBLIC_SITE_URL` are really yours.
 - Add rate limiting for `/api/*` (a Cloudflare WAF rule is enough).
 - Unpaid online orders keep their stock reserved until the customer or a staff member cancels them.
+
+## Optional Redis cache
+
+Create a free database at Upstash, then add `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN` as **secrets** on the Cloudflare Worker. The catalogue is
+then cached for 60 seconds, so product edits can take up to a minute to appear.
+Checkout always reads the database. Without these variables nothing changes.

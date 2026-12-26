@@ -2222,3 +2222,4 @@ body { background:#fff; color:#111; }
 }
 .oro-header, .oro-header-main { background:#fff; }
 @media (max-width:620px) { .product-badge.bestseller-badge { top:38px; left:10px; right:auto; } }
+.catalog-more { display:flex; margin:32px auto 0; }

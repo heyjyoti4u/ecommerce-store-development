@@ -79,7 +79,7 @@ export default function CartDrawer() {
             <div className="drawer-body">
               {items.map((item) => (
                 <article className="cart-line" key={cartKey(item)}>
-                  <img src={getProductImages(item.product, item.color)[0] ?? item.product.image} alt={item.product.alt} />
+                  <img src={getProductImages(item.product, item.color)[0] ?? item.product.image} alt={item.product.alt} loading="lazy" decoding="async" />
                   <div className="cart-line-details">
                     <h3>{item.product.name}</h3>
                     <p>{[item.color, item.size].filter(Boolean).join(' · ')}</p>
@@ -112,7 +112,7 @@ export default function CartDrawer() {
                     {recommendations.map((product) => (
                       <article className="cart-recommendation-card" key={product.id}>
                         <Link href={'/products/' + product.id} onClick={closeDrawer}>
-                          <img src={product.image} alt={product.alt} />
+                          <img src={product.image} alt={product.alt} loading="lazy" decoding="async" />
                         </Link>
                         <div className="cart-recommendation-info">
                           <div><h4>{product.name}</h4><p>{formatPrice(product.price)}</p></div>

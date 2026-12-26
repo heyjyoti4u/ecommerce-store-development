@@ -1,4 +1,6 @@
+import 'server-only'
 import { cache } from 'react'
+import { cached } from '@/lib/redis'
 import { createClient } from '@supabase/supabase-js'
 import type { Product } from '@/lib/store-products'
 import { freeGiftIds } from '@/lib/promotions'
@@ -33,8 +35,7 @@ function toOptions(value: unknown): string[] {
   return []
 }
 
-/** Cached per request, so page metadata and page body share one database read. */
-export const getCatalog = cache(async (): Promise<Product[]> => {
+async function loadCatalog(): Promise<{ value: Product[]; store: boolean }> {
   const db = getServerSupabase()
   const baseColumns = 'id,name,category,price,image,alt,description,sizes,colors,badge,old_price,variant_images,gallery_images,active'
   const extendedColumns = baseColumns.replace(',active', ',fit_type,fabric,fabric_gsm,size_chart,active')
@@ -66,10 +67,15 @@ export const getCatalog = cache(async (): Promise<Product[]> => {
   const { data: inventory, error: inventoryError } = inventoryResult
   if (inventoryError) console.error(`CATALOG inventory error: ${inventoryError.code} ${inventoryError.message}`)
 
-  const stock = new Map<string, number>()
-  for (const row of inventory ?? []) stock.set(row.product_id + '||' + row.size + '||' + row.color, Number(row.stock_on_hand))
+  // Group once, instead of scanning every stock row for every product.
+  const stockByProduct = new Map<string, Record<string, number>>()
+  for (const row of inventory ?? []) {
+    const entry = stockByProduct.get(row.product_id) ?? {}
+    entry[row.size + '||' + row.color] = Number(row.stock_on_hand)
+    stockByProduct.set(row.product_id, entry)
+  }
 
-  return (data ?? []).filter((row: any) => !freeGiftIds.has(row.id)).map((row: any) => ({
+  const products = (data ?? []).filter((row: any) => !freeGiftIds.has(row.id)).map((row: any) => ({
     id: row.id,
     name: row.name,
     category: row.category,
@@ -88,9 +94,17 @@ export const getCatalog = cache(async (): Promise<Product[]> => {
     fabric: row.fabric ?? undefined,
     fabricGsm: row.fabric_gsm ?? undefined,
     sizeChart: Array.isArray(row.size_chart) ? row.size_chart : [],
-    inventory: Object.fromEntries(stock.entries().filter(([key]) => key.startsWith(row.id + '||')).map(([key, value]) => [key.slice(row.id.length + 2), value])),
+    inventory: stockByProduct.get(row.id) ?? {},
   })) as Product[]
-})
+  // Never cache a catalogue whose stock failed to load.
+  return { value: products, store: !inventoryError }
+}
+
+/** Straight from the database, for anything that must show the current price and stock. */
+export const getFreshCatalog = async () => (await loadCatalog()).value
+
+/** For browsing: one read per request, shared across requests for a minute when Redis is set up. */
+export const getCatalog = cache((): Promise<Product[]> => cached('oro:catalog:v1', 60, loadCatalog))
 
 export async function getProduct(slug: string) {
   const catalog = await getCatalog()
