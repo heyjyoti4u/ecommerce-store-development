@@ -103,7 +103,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
 
       <h2 className="sr-only">Delivery, returns and payment</h2>
       <div className="product-service-grid">
-        <article className="product-service-card"><Truck size={19}/><div><h3>Shipping & delivery</h3><p>Complimentary shipping on orders of ₹699 or more. Orders are typically delivered within 7 days.</p></div></article>
+        <article className="product-service-card"><Truck size={19}/><div><h3>Shipping & delivery</h3><p>Complimentary shipping on orders of ₹699 or more. Delivery estimates are confirmed after you order.</p></div></article>
         <article className="product-service-card"><RotateCcw size={19}/><div><h3>Returns & exchanges</h3><p>Eligible unworn items can be returned within 7 days of delivery. Contact us to get started.</p></div></article>
         <article className="product-service-card"><ShieldCheck size={19}/><div><h3>Secure checkout</h3><p>Secure online payments and cash on delivery are available at checkout.</p></div></article>
       </div>

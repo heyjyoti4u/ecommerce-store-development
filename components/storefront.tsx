@@ -11,13 +11,6 @@ import ProductCard from '@/components/storefront/product-card'
 import { unsplash, unsplashSet } from '@/lib/images'
 
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
-const reelPreviews = [
-  { image: '/product-linen-dress.webp', alt: 'Ivory linen dress styled for an everyday outing', title: 'The easy outfit, on repeat' },
-  { image: '/product-carryall.webp', alt: 'Soft tan everyday carryall bag', title: 'One bag, all day' },
-  { image: '/product-poplin-shirt.webp', alt: 'Relaxed white cotton shirt with a soft drape', title: 'A softer kind of staple' },
-]
-
-
 export default function Storefront({ products }: { products: Product[] }) {
   const [category, setCategory] = useState('Everything')
   const [email, setEmail] = useState('')
@@ -104,23 +97,6 @@ export default function Storefront({ products }: { products: Product[] }) {
       </section>
 
       <section className="editorial"><span className="eyebrow">Not just a once-in-a-while thing</span><h2>Everyday good, from the first wear.</h2><p>For the slow mornings, the nearly-late ones, and all the little things in between. That’s what we’re here for.</p><button type="button" className="button-light" onClick={() => jumpToShop()}>See what feels like you <ArrowRight size={14} /></button></section>
-      <section className="reels-section" aria-labelledby="reels-title">
-        <div className="reels-heading">
-          <div><span className="section-kicker">A little ORO in motion</span><h2 id="reels-title">The everyday, on repeat.</h2></div>
-          <p>Product stories, outfit ideas, and small details worth a second look. Our first reels are coming soon.</p>
-        </div>
-        <div className="reels-grid">
-          {reelPreviews.map((reel) => (
-            <article className="reel-card" key={reel.title}>
-              <div className="reel-frame">
-                <img src={reel.image} alt={reel.alt} loading="lazy" />
-                <span className="reel-coming-soon">Video coming soon</span>
-              </div>
-              <div className="reel-caption"><span>ORO · REEL PREVIEW</span><h3>{reel.title}</h3></div>
-            </article>
-          ))}
-        </div>
-      </section>
       <section className="newsletter"><h2>Letters, not noise.</h2><p>A first look at new things and little notes from us.</p><form className="newsletter-form" onSubmit={subscribe}><input name="newsletter-email" type="email" required autoComplete="email" aria-label="Email address" placeholder="Your email address" value={email} onChange={(event) => setEmail(event.target.value)} /><button type="submit" disabled={subscribing}>{subscribing ? 'Adding…' : 'Count me in'} <ArrowRight size={13} /></button></form>{newsletterMessage && <p role="status">{newsletterMessage}</p>}</section>
     </main>
   )

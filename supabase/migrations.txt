@@ -9,3 +9,4 @@ firebase-auth-migration.sql
 firebase-customer-account.sql
 storefront-hardening.sql
 operations.sql
+expire-unpaid-orders.sql

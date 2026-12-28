@@ -13,4 +13,6 @@ run storefront-hardening.sql
 run operations.sql
 run tests/orders.test.sql
 run tests/operations.test.sql
+run expire-unpaid-orders.sql
+run tests/expiry.test.sql
 echo "database tests passed"

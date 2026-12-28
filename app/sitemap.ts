@@ -15,6 +15,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: new URL('/sale', siteUrl).toString(), changeFrequency: 'daily', priority: 0.8 },
     { url: new URL('/about', siteUrl).toString(), changeFrequency: 'monthly', priority: 0.5 },
     { url: new URL('/shipping', siteUrl).toString(), changeFrequency: 'monthly', priority: 0.5 },
+    { url: new URL('/refund-policy', siteUrl).toString(), changeFrequency: 'yearly', priority: 0.3 },
+    { url: new URL('/privacy', siteUrl).toString(), changeFrequency: 'yearly', priority: 0.3 },
+    { url: new URL('/terms', siteUrl).toString(), changeFrequency: 'yearly', priority: 0.3 },
   ]
   try {
     const products = await getCatalog()
