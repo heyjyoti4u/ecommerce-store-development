@@ -2,6 +2,7 @@ import Storefront from '@/components/storefront'
 import { getCatalog } from '@/lib/catalog'
 import JsonLd from '@/components/json-ld'
 import { absoluteUrl, pageMetadata } from '@/lib/seo'
+import { log } from '@/lib/logger'
 
 // Prices and stock change between deployments, so never bake them in at build time.
 export const dynamic = 'force-dynamic'
@@ -15,7 +16,7 @@ const siteSchema = [
 export default async function Page() {
   // The home page still renders (without the product grid) if the catalog is down.
   const products = await getCatalog().catch((cause: unknown) => {
-    console.error('[home] Catalog unavailable:', cause instanceof Error ? cause.message : 'Unknown error')
+    log.error('home.catalog_failed', cause)
     return []
   })
   return <><JsonLd data={siteSchema} /><Storefront products={products} /></>

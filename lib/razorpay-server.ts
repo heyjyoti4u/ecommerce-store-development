@@ -1,5 +1,6 @@
 import 'server-only'
 import { createClient } from '@supabase/supabase-js'
+import { guardedFetch } from './http.ts'
 
 let supabaseService: ReturnType<typeof createClient<any>> | undefined
 
@@ -12,7 +13,7 @@ export function getRazorpayCredentials() {
 
 export async function razorpayRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const { keyId, keySecret } = getRazorpayCredentials()
-  const response = await fetch(`https://api.razorpay.com/v1/${path.replace(/^\/+/, '')}`, {
+  const response = await guardedFetch('razorpay', 10_000)(`https://api.razorpay.com/v1/${path.replace(/^\/+/, '')}`, {
     ...init,
     cache: 'no-store',
     headers: {
@@ -34,7 +35,7 @@ export function getSupabaseServiceClient() {
   const serviceKey = process.env.ECOMMERCE_STORE_SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY
   if (!url) throw new Error('Supabase order processing is not configured for this deployment (project URL missing).')
   if (!serviceKey) throw new Error('Supabase order processing is not configured for this deployment (SUPABASE_SECRET_KEY missing at runtime).')
-  supabaseService ??= createClient<any>(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
+  supabaseService ??= createClient<any>(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false }, db: { retry: false }, global: { fetch: guardedFetch('supabase', 8_000) } })
   return supabaseService
 }
 

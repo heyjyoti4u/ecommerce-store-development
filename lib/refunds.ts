@@ -16,7 +16,12 @@ export async function ensureFullRefund(paymentId: string, amountPaise: number, n
   }
   return razorpayRequest<Refund>(`payments/${paymentId}/refund`, {
     method: 'POST',
-    body: JSON.stringify({ amount: amountPaise - refunded, notes }),
+    // Razorpay returns the first result for a repeated key, so two servers refunding at
+    // once cannot pay twice. A failed refund changes the key so it can be tried again.
+    headers: { 'X-Refund-Idempotency': `refund-${paymentId}-${refunded}-${(existing.items ?? []).length - live.length}` },
+    // Every caller must send the same body under one key, so free-text notes such as
+    // the customer's cancellation reason are left out. The database keeps the reason.
+    body: JSON.stringify({ amount: amountPaise - refunded, notes: { order_id: notes.order_id, order_number: notes.order_number } }),
   })
 }
 

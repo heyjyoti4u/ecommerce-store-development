@@ -8,6 +8,8 @@ import SignupPage from './signup/page'
 import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { safeNextPath } from '@/lib/safe-redirect'
 import { formatPrice } from '@/lib/store-products'
+import EmptyState from '@/components/empty-state'
+import { LinesSkeleton } from '@/components/skeleton'
 
 type Profile = { full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
 type OrderEvent = { id: number; new_status: string; note: string | null; created_at: string }
@@ -264,7 +266,7 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
         <button className="account-signout" type="button" onClick={()=>void onSignOut()}><LogOut size={15}/> Sign out</button>
       </section>
       <section className="account-orders"><div className="account-orders-heading"><Package size={20}/><h2>Order history</h2></div>
-        {loading ? <p className="account-no-orders">Loading your orders…</p> : !orders.length ? <div className="account-no-orders"><p>No previous orders are linked to this account yet.</p><Link className="text-link" href="/products">Explore the collection ↗</Link></div> : <div className="account-orders-list">{orders.map((order)=><article className="account-order" key={order.id}>
+        {loading ? <LinesSkeleton label="Loading your orders" /> : !orders.length ? <EmptyState icon={<Package size={22} />} title="No orders yet" text="Your orders and their tracking will appear here." action={{ label: 'Start shopping', href: '/products' }} /> : <div className="account-orders-list">{orders.map((order)=><article className="account-order" key={order.id}>
           <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
           <span className="account-order-status">{orderStatusLabels[order.status] || order.status} · Payment: {paymentLabels[order.payment_status] || order.payment_status}</span>
           {order.status !== 'cancelled' && order.status !== 'pending_payment' && <div className="account-tracking"><div className="account-tracking-rail"><span style={{width:`${Math.max(0,stages.indexOf(order.status))*100/3}%`}}/></div><ol className="account-tracking-steps">{['Order confirmed','Processing','Shipped','Delivered'].map((label:string,i:number)=><li key={label} className={stages.indexOf(order.status)>=i?'complete':''}><span className="account-tracking-dot"/><span>{label}</span></li>)}</ol></div>}

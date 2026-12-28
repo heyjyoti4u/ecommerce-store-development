@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { api } from '@/lib/api'
+import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 
@@ -146,7 +148,7 @@ async function getFirebaseUser(request: Request) {
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : ''
     const code = (cause as { code?: string } | null)?.code ?? ''
-    console.error('FIREBASE_VERIFY_FAILED', code, message)
+    log.warn('auth.verify_failed', message, { code })
 
     if (message.toLowerCase().includes('verify your email')) {
       return { user: null, error: response({ error: 'Verify your email before accessing your customer profile.' }, 403) }
@@ -160,7 +162,7 @@ async function getFirebaseUser(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+export const GET = api('account.read', { limit: 120, windowSeconds: 60 }, async (request) => {
   const { user, error: authError } = await getFirebaseUser(request)
   if (authError) return authError
   if (!user) return response({ error: 'Sign in to view your account.' }, 401)
@@ -216,12 +218,12 @@ export async function GET(request: Request) {
     if (lowerMessage.includes('another account') || lowerMessage.includes('more than one customer profile') || lowerMessage.includes('safely link')) {
       return response({ error: 'We could not safely link this customer profile. Please contact support.' }, 409)
     }
-    console.error('[account] Account data request failed:', message || 'Unknown error')
+    log.error('account.load_failed', cause)
     return response({ error: 'Could not load your account right now. Please try again shortly.' }, 503)
   }
-}
+})
 
-export async function PATCH(request: Request) {
+export const PATCH = api('account.update', { limit: 30, windowSeconds: 60 }, async (request) => {
   const { user, error: authError } = await getFirebaseUser(request)
   if (authError) return authError
   if (!user) return response({ error: 'Sign in to update your account.' }, 401)
@@ -290,7 +292,7 @@ export async function PATCH(request: Request) {
     return response({ profile: data })
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : ''
-    console.error('[account] Profile update failed:', message || 'Unknown error')
+    log.error('account.update_failed', cause)
     return response({ error: 'Could not save your profile right now. Please try again.' }, 500)
   }
-}
+})

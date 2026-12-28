@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "ecommerce-store-development",
-  "main": ".open-next/worker.js",
+  "main": "worker.js",
   "compatibility_date": "2026-12-03",
   "compatibility_flags": ["nodejs_compat"],
   "upload_source_maps": true,
@@ -11,6 +11,10 @@
     "binding": "ASSETS"
   },
   "observability": {
-    "enabled": true
-  }
+    "enabled": true,
+    // Cloudflare's OpenTelemetry-compatible request traces.
+    "traces": { "enabled": true }
+  },
+  // Retries queued jobs and clears old operational rows.
+  "triggers": { "crons": ["*/5 * * * *"] }
 }

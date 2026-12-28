@@ -2,12 +2,14 @@ import { NextResponse } from 'next/server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { getSupabaseServiceClient } from '@/lib/razorpay-server'
 import { settleCapturedPayment } from '@/lib/payments'
+import { api } from '@/lib/api'
+import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 /** Whether an online order that checkout remembers is still waiting to be paid. */
-export async function GET(request: Request) {
+export const GET = api('orders.pending', { limit: 60, windowSeconds: 60 }, async (request) => {
   const authorization = request.headers.get('authorization')
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in to check an order.' }, { status: 401 })
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
@@ -37,7 +39,7 @@ export async function GET(request: Request) {
     }
     return NextResponse.json({ state: 'unpaid', ...details })
   } catch (cause) {
-    console.error('[orders] Pending order check failed:', cause instanceof Error ? cause.message : 'Unknown error')
+    log.error('order.pending_check_failed', cause)
     return NextResponse.json({ error: 'Could not check the order.' }, { status: 503 })
   }
-}
+})

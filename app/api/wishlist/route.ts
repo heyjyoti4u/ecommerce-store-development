@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { api } from '@/lib/api'
+import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -22,26 +24,26 @@ async function getCustomer(request: Request) {
     if (!profile?.user_id) return { error: json({ error: 'Your customer account is still being prepared. Please try again.' }, 409) }
     return { database, userId: profile.user_id }
   } catch (cause) {
-    console.error('[wishlist] Authentication failed:', cause)
+    log.error('wishlist.auth_failed', cause)
     return { error: json({ error: 'We could not verify your account. Please sign in again.' }, 401) }
   }
 }
 
-export async function GET(request: Request) {
+export const GET = api('wishlist.read', { limit: 120, windowSeconds: 60 }, async (request) => {
   const customer = await getCustomer(request)
-  if ('error' in customer) return customer.error
+  if ('error' in customer) return customer.error!
   const { data, error } = await customer.database.from('wishlist_items').select('product_id')
     .eq('user_id', customer.userId).order('created_at', { ascending: false })
   if (error) {
-    console.error('[wishlist] Load failed:', error)
+    log.error('wishlist.load_failed', error)
     return json({ error: 'Your wishlist could not be loaded. Please try again.' }, 500)
   }
   return json({ productIds: (data ?? []).map((row) => row.product_id) })
-}
+})
 
-export async function POST(request: Request) {
+export const POST = api('wishlist.add', { limit: 60, windowSeconds: 60 }, async (request) => {
   const customer = await getCustomer(request)
-  if ('error' in customer) return customer.error
+  if ('error' in customer) return customer.error!
   try {
     const body = await request.json()
     const productId = typeof body?.productId === 'string' ? body.productId.trim() : ''
@@ -55,14 +57,14 @@ export async function POST(request: Request) {
     if (error) throw error
     return json({ saved: true })
   } catch (cause) {
-    console.error('[wishlist] Save failed:', cause)
+    log.error('wishlist.save_failed', cause)
     return json({ error: 'We could not save this item. Please try again.' }, 500)
   }
-}
+})
 
-export async function DELETE(request: Request) {
+export const DELETE = api('wishlist.remove', { limit: 60, windowSeconds: 60 }, async (request) => {
   const customer = await getCustomer(request)
-  if ('error' in customer) return customer.error
+  if ('error' in customer) return customer.error!
   try {
     const body = await request.json()
     const productId = typeof body?.productId === 'string' ? body.productId.trim() : ''
@@ -72,7 +74,7 @@ export async function DELETE(request: Request) {
     if (error) throw error
     return json({ saved: false })
   } catch (cause) {
-    console.error('[wishlist] Remove failed:', cause)
+    log.error('wishlist.remove_failed', cause)
     return json({ error: 'We could not remove this item. Please try again.' }, 500)
   }
-}
+})

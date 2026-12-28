@@ -3,10 +3,12 @@ import { NextResponse } from 'next/server'
 import { razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { refundCancelledOrder } from '@/lib/refunds'
+import { api } from '@/lib/api'
+import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 
-export async function POST(request: Request) {
+export const POST = api('checkout.confirm', { limit: 30, windowSeconds: 60 }, async (request) => {
   const authorization = request.headers.get('authorization')
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in to verify this payment.' }, { status: 401 })
   let body: Record<string, unknown>
@@ -20,7 +22,7 @@ export async function POST(request: Request) {
 
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
-  catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 }) }
+  catch (cause) { log.warn('auth.verify_failed', cause, { code: (cause as { code?: string })?.code }); return NextResponse.json({ error: 'Please sign in again to verify this payment.' }, { status: 401 }) }
 
   try {
     const service = getSupabaseServiceClient()
@@ -57,12 +59,12 @@ export async function POST(request: Request) {
       p_session_id: razorpay_order_id, p_payment_intent_id: razorpay_payment_id,
     })
     if (error || !data) {
-      console.error('[checkout] Razorpay confirmation failed:', error?.message ?? 'No order returned')
+      log.error('checkout.confirm_failed', error?.message ?? 'No order returned', { orderId: order.id })
       return NextResponse.json({ error: 'Payment is verified, but the order update failed. Please contact support with payment ID ' + razorpay_payment_id }, { status: 503 })
     }
     return NextResponse.json({ state: 'paid', orderNumber: data.order_number, total: Number(data.total), currency: 'INR' })
   } catch (cause) {
-    console.error('[checkout] Razorpay verification failed:', cause instanceof Error ? cause.message : 'Unknown error')
+    log.error('checkout.verify_failed', cause)
     return NextResponse.json({ error: 'We could not verify the payment yet. Please do not pay again; check your order history shortly.' }, { status: 503 })
   }
-}
+})

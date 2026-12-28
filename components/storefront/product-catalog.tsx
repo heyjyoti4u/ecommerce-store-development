@@ -7,6 +7,7 @@ import ProductCard from '@/components/storefront/product-card'
 import type { Product } from '@/lib/store-products'
 import { activeFilterCount, filterProducts, noFilters, priceBands, sortOptions, sortProducts, type Filters, type SortId } from '@/lib/filters'
 import { getColorSwatch } from '@/lib/color-swatches'
+import EmptyState from '@/components/empty-state'
 
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
 const pageSize = 24
@@ -71,7 +72,9 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
       <div className="catalog-results">
         <h2 className="sr-only">Products</h2>
         {visible.length ? <div className="product-grid">{visible.slice(0, shown).map((product, index) => <ProductCard key={product.id} product={product} eager={index < 4} />)}</div>
-          : <p className="catalog-empty">No pieces match. <button type="button" className="filter-clear" onClick={() => { setFilters(noFilters); setQuery('') }}>Clear filters</button></p>}
+          : products.length === 0
+          ? <EmptyState title="Nothing here just yet" text="New pieces are on the way." action={{ label: 'Go to the home page', href: '/' }} />
+          : <EmptyState title="No pieces match" text="Try a different search or remove a filter." action={{ label: 'Clear filters', onClick: () => { setFilters(noFilters); setQuery('') } }} />}
         {visible.length > shown && <button type="button" className="filter-toggle catalog-more" onClick={() => setShown((value) => value + pageSize)}>Show more</button>}
       </div>
     </div>

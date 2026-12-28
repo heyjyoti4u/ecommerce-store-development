@@ -1,10 +1,12 @@
 import 'server-only'
 import { cache } from 'react'
 import { cached } from '@/lib/redis'
+import { guardedFetch } from '@/lib/http'
 import { createClient } from '@supabase/supabase-js'
 import type { Product } from '@/lib/store-products'
 import { freeGiftIds } from '@/lib/promotions'
 import { optimizedImage } from '@/lib/images'
+import { log } from '@/lib/logger'
 
 function getSupabaseConfig() {
   const url = process.env.ECOMMERCE_STORE_SUPABASE_URL ?? process.env.SUPABASE_URL
@@ -26,7 +28,7 @@ export function hasCatalogConfiguration() {
 function getServerSupabase() {
   const { url, key } = getSupabaseConfig()
   if (!url || !key) throw new Error('Supabase catalog is not configured.')
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, db: { retry: false }, global: { fetch: guardedFetch('supabase', 8_000) } })
 }
 
 function toOptions(value: unknown): string[] {
@@ -53,19 +55,19 @@ async function loadCatalog(): Promise<{ value: Product[]; store: boolean }> {
   // Older databases may not have the optional size-guide columns yet.
   // Keep the storefront build and catalog usable until the SQL migration is applied.
   if (error?.code === '42703' && /fit_type|fabric_gsm|size_chart|fabric/.test(error.message)) {
-    console.warn('CATALOG: optional product size-guide columns are missing; using the base product fields. Apply supabase/product-size-guide-and-cod-whatsapp.sql to enable size-guide data.')
+    log.warn('catalog.size_guide_columns_missing')
     const fallback = await loadProducts(baseColumns)
     data = fallback.data
     error = fallback.error
   }
 
   if (error) {
-    console.error(`CATALOG products error: ${error.code} ${error.message}`)
+    log.error('catalog.products_failed', error.message, { code: error.code })
     throw new Error('Could not load products: ' + error.message)
   }
 
   const { data: inventory, error: inventoryError } = inventoryResult
-  if (inventoryError) console.error(`CATALOG inventory error: ${inventoryError.code} ${inventoryError.message}`)
+  if (inventoryError) log.error('catalog.inventory_failed', inventoryError.message, { code: inventoryError.code })
 
   // Group once, instead of scanning every stock row for every product.
   const stockByProduct = new Map<string, Record<string, number>>()

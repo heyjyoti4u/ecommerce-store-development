@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { siteUrl } from '@/lib/site'
 import { getCatalog } from '@/lib/catalog'
 import { productCategories } from '@/lib/categories'
+import { log } from '@/lib/logger'
 
 
 export const dynamic = 'force-dynamic'
@@ -24,7 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     }))]
   } catch (error) {
-    console.error('[sitemap] Could not load product URLs:', error instanceof Error ? error.message : 'Unknown error')
+    log.error('sitemap.products_failed', error)
     return staticRoutes
   }
 }

@@ -3,15 +3,17 @@ import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { getSupabaseServiceClient } from '@/lib/razorpay-server'
 import { ensureFullRefund, refundCancelledOrder } from '@/lib/refunds'
 import { settleCapturedPayment } from '@/lib/payments'
+import { api } from '@/lib/api'
+import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 
-export async function POST(request: Request) {
+export const POST = api('orders.cancel', { limit: 20, windowSeconds: 60 }, async (request) => {
   const authorization = request.headers.get('authorization')
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in to cancel an order.' }, { status: 401 })
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
-  catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 }) }
+  catch (cause) { log.warn('auth.verify_failed', cause, { code: (cause as { code?: string })?.code }); return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 }) }
   let body: { orderId?: unknown; reason?: unknown; onlyIfUnpaid?: unknown }
   try { body = await request.json() as typeof body }
   catch { return NextResponse.json({ error: 'Invalid cancellation request.' }, { status: 400 }) }
@@ -68,12 +70,12 @@ export async function POST(request: Request) {
       p_refund_id: refundId, p_refund_status: refundStatus,
     })
     if (error || !data) {
-      console.error('[orders] Cancellation update failed:', error?.message ?? 'No order returned')
+      log.error('order.cancel_update_failed', error?.message ?? 'No order returned', { orderId: order.id })
       return NextResponse.json({ error: refundId ? 'The refund was submitted, but order cancellation needs a retry. Contact support with your order number.' : 'We could not cancel the order. Please try again.' }, { status: 503 })
     }
     return NextResponse.json({ orderNumber: data.order_number, status: data.status, paymentStatus: data.payment_status })
   } catch (cause) {
-    console.error('[orders] Cancellation failed:', cause instanceof Error ? cause.message : 'Unknown error')
+    log.error('order.cancel_failed', cause)
     return NextResponse.json({ error: 'We could not process the cancellation right now. Please try again shortly.' }, { status: 503 })
   }
-}
+})

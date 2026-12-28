@@ -2,6 +2,7 @@ import 'server-only'
 
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
+import { withTimeout } from '../http.ts'
 
 const appName = 'oro-firebase-admin'
 const fallbackProjectId = 'orodevelopment-88742'
@@ -20,7 +21,7 @@ function getFirebaseAdminAuth() {
 
 export async function verifyFirebaseIdToken(token: string) {
   if (!token || token.length > 10_000) throw new Error('Invalid Firebase ID token.')
-  const decoded = await getFirebaseAdminAuth().verifyIdToken(token)
+  const decoded = await withTimeout(getFirebaseAdminAuth().verifyIdToken(token), 8_000, 'Sign-in check')
   if (!decoded.uid || decoded.firebase?.sign_in_provider === 'anonymous') {
     throw new Error('A verified Firebase account is required.')
   }

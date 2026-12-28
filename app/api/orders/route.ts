@@ -3,6 +3,8 @@ import { getRazorpayCredentials, razorpayRequest, getSupabaseServiceClient } fro
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { settleCapturedPayment } from '@/lib/payments'
 import { freeGifts, shippingFor } from '@/lib/promotions'
+import { api } from '@/lib/api'
+import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
@@ -10,7 +12,7 @@ const requiredFields = ['name', 'email', 'phone', 'address', 'city', 'state', 'p
 
 type RazorpayOrder = { id: string; amount: number; currency: string; status: string }
 
-export async function POST(request: Request) {
+export const POST = api('orders.create', { limit: 30, windowSeconds: 60 }, async (request) => {
   const origin = request.headers.get('origin')
   const host = request.headers.get('host')
   if (origin && host) {
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
   if (!authorization?.startsWith('Bearer ')) return NextResponse.json({ error: 'Sign in and confirm your email before placing an order.' }, { status: 401 })
   let firebaseUser: Awaited<ReturnType<typeof verifyFirebaseIdToken>>
   try { firebaseUser = await verifyFirebaseIdToken(authorization.slice(7)) }
-  catch (cause) { console.error('FIREBASE_VERIFY_FAILED', (cause as { code?: string })?.code, cause instanceof Error ? cause.message : cause); return NextResponse.json({ error: 'Please sign in again and confirm your email before placing the order.' }, { status: 401 }) }
+  catch (cause) { log.warn('auth.verify_failed', cause, { code: (cause as { code?: string })?.code }); return NextResponse.json({ error: 'Please sign in again and confirm your email before placing the order.' }, { status: 401 }) }
   if (!firebaseUser.email || !firebaseUser.email_verified) return NextResponse.json({ error: 'Use your confirmed account email before placing an order.' }, { status: 403 })
 
   let body: Record<string, unknown>
@@ -116,7 +118,7 @@ export async function POST(request: Request) {
       p_payment_method: paymentMethod, p_idempotency_key: idempotencyKey,
     })
     if (orderError || !order) {
-      console.error('[orders] Order creation failed:', orderError?.message ?? 'No order returned')
+      log.error('order.create_failed', orderError?.message ?? 'No order returned')
       if (orderError?.message?.includes('Gift not eligible')) return NextResponse.json({ error: 'Your bag no longer qualifies for that complimentary gift. Remove the gift or add more to your bag.' }, { status: 400 })
       if (orderError?.message?.includes('UPI transaction limit')) return NextResponse.json({ error: 'Online payments are limited to ₹100,000 per order. Choose COD or reduce the order total.' }, { status: 400 })
       return NextResponse.json({ error: orderError?.message?.toLowerCase().includes('stock') ? 'One of the items is no longer available in that quantity.' : 'We could not save your order. Please try again in a moment.' }, { status: 503 })
@@ -127,7 +129,7 @@ export async function POST(request: Request) {
     if (paymentMethod === 'cod') {
       const { error: verificationError } = await service.from('orders').update({ cod_whatsapp_status: 'pending' }).eq('id', order.order_id).eq('cod_whatsapp_status', 'not_required')
       if (verificationError) {
-        console.error('[orders] COD WhatsApp status update failed:', verificationError.message)
+        log.error('order.cod_status_failed', verificationError.message)
         return NextResponse.json({ error: 'Your order was saved, but WhatsApp confirmation setup failed. Please contact support with your order number.' }, { status: 503 })
       }
       return NextResponse.json({ orderNumber: order.order_number, total: Number(order.total), currency: 'INR', paymentMethod: 'cod' }, { status: 201 })
@@ -169,7 +171,7 @@ export async function POST(request: Request) {
       customer: { name: String(customer.name), email, phone },
     }, { status: isNewPaymentOrder ? 201 : 200 })
   } catch (cause) {
-    console.error('[orders] Razorpay checkout failed:', cause instanceof Error ? cause.message : 'Unknown error')
+    log.error('checkout.razorpay_failed', cause)
     return NextResponse.json({ error: 'Secure payment checkout could not be started. Please try again shortly.', ...(savedOrderId ? { orderId: savedOrderId } : {}) }, { status: 503 })
   }
-}
+})

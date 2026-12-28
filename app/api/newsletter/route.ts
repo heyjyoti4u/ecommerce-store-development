@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
 import { getSupabaseServiceClient } from '@/lib/razorpay-server'
+import { api } from '@/lib/api'
+import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
 
-export async function POST(request: Request) {
+export const POST = api('newsletter', { limit: 10, windowSeconds: 600 }, async (request) => {
   if (Number(request.headers.get('content-length') ?? 0) > 1024) return NextResponse.json({ error: 'Request is too large.' }, { status: 413 })
   const body = await request.json().catch(() => null) as { email?: unknown } | null
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
@@ -14,7 +16,7 @@ export async function POST(request: Request) {
     if (error) throw new Error(error.message)
     return NextResponse.json({ subscribed: true })
   } catch (cause) {
-    console.error('[newsletter] Signup failed:', cause instanceof Error ? cause.message : 'Unknown error')
+    log.error('newsletter.failed', cause)
     return NextResponse.json({ error: 'We could not add you just now. Please try again later.' }, { status: 503 })
   }
-}
+})

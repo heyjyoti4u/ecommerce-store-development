@@ -9,6 +9,7 @@ import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
 import { getFirebaseAuth, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { shippingFor } from '@/lib/promotions'
+import { FormSkeleton } from '@/components/skeleton'
 
 declare global {
   interface Window {
@@ -400,14 +401,14 @@ export default function CheckoutPage() {
     <button type="button" className="verification-send" onClick={() => void cancelPendingOrder()} disabled={resuming || cancellingPending}>{cancellingPending ? 'Cancelling…' : 'Cancel my unpaid order'}</button>
   </div> : null
 
-  if (!hydrated) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><p role="status">Loading your bag…</p></main></>
+  if (!hydrated) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><FormSkeleton label="Loading your bag" /></main></>
 
   if (!items.length) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><Link className="checkout-back-link" href="/products">← Back to products</Link><div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">Your bag is empty.</h1><Link className="button-dark" href="/products">Back to products</Link></div>{pendingPanel}{notice && <p className="checkout-auth-prompt" role="status">{notice}</p>}{error && <p className="checkout-error" role="alert">{error}</p>}</main></>
 
   return <><StoreHeader /><main className="store-page narrow-page checkout-page">
     <Link className="checkout-back-link" href="/products">← Back to products</Link>
     <div className="store-page-heading"><span className="section-kicker">SECURE CHECKOUT</span><h1 className="section-title">A few details.</h1><p className="section-intro">Confirm your delivery details and choose how you would like to pay.</p></div>
-    {authLoading ? <p className="checkout-auth-prompt" role="status">Preparing secure checkout…</p> : <div className="checkout-layout">
+    {authLoading ? <FormSkeleton label="Preparing secure checkout" /> : <div className="checkout-layout">
       <form className="checkout-page-form" onSubmit={placeOrder}>
         <h2>Delivery address</h2>
         {!user && <><p className="detail-note">Enter your details. We’ll create your ORO customer account securely and verify your email—no password or signup form needed.</p><p className="detail-note">Already have an ORO account? <Link href="/account/signin?next=%2Fcheckout">Sign in</Link></p></>}

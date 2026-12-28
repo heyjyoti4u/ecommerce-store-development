@@ -81,3 +81,15 @@ Create a free database at Upstash, then add `UPSTASH_REDIS_REST_URL` and
 `UPSTASH_REDIS_REST_TOKEN` as **secrets** on the Cloudflare Worker. The catalogue is
 then cached for 60 seconds, so product edits can take up to a minute to appear.
 Checkout always reads the database. Without these variables nothing changes.
+
+## Operations
+
+Run `supabase/operations.sql` once in the Supabase SQL editor. Until then the shop works, but rate limits, latency metrics, the job queue and staff roles stay off.
+
+- **Rate limits** are per IP and per route, counted in Redis if configured, otherwise Postgres.
+- **Job queue**: add a `CRON_SECRET` Worker secret to queue Razorpay webhooks. A cron trigger retries failures every 5 minutes, for about a day.
+- **Staff roles**: add a row to `admin_users`. `GET /api/admin/metrics` shows p50/p95/p99 per route; `GET`/`POST /api/admin/jobs` lists and retries failed jobs. Send a Firebase ID token as `Authorization: Bearer`.
+- **Logs** are one JSON object per line with `requestId` and `traceId`. Cloudflare traces are on; set `OTEL_EXPORTER_OTLP_ENDPOINT` to also export elsewhere.
+- **Tests**: `pnpm test`, `pnpm test:integration`, `pnpm test:db`.
+
+Cloudflare Workers already balances load and scales out. Servers keep no customer state; circuit breakers are per instance.

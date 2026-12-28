@@ -8,7 +8,9 @@ psql -q -d postgres -v ON_ERROR_STOP=1 -c "drop database if exists $db" -c "crea
 run() { psql -q -d "$db" -v ON_ERROR_STOP=1 -f "$1" >/dev/null; }
 run tests/stubs.sql
 while read -r file; do [ -n "$file" ] && { echo "apply $file"; run "$file"; }; done < migrations.txt
-echo "re-apply storefront-hardening.sql"
+echo "re-apply storefront-hardening.sql and operations.sql"
 run storefront-hardening.sql
+run operations.sql
 run tests/orders.test.sql
+run tests/operations.test.sql
 echo "database tests passed"

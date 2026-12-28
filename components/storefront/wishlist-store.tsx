@@ -79,11 +79,32 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; unsubscribe?.() }
   }, [wanted])
 
+  // Optimistic: the heart changes at once and is put back only if saving fails.
+  // Changes to one product are sent in the order they were made.
+  const queue = useRef(new Map<string, Promise<unknown>>())
+  const confirmed = useRef(new Map<string, boolean>())
   const setSaved = useCallback(async (productId: string, saved: boolean) => {
     const user = userRef.current
     if (!user) throw new Error('Sign in to use your wishlist.')
-    await wishlistRequest(user, { method: saved ? 'POST' : 'DELETE', body: JSON.stringify({ productId }) })
-    setIds((current) => saved ? [productId, ...current.filter((id) => id !== productId)] : current.filter((id) => id !== productId))
+    const apply = (value: boolean) => setIds((current) => {
+      const others = current.filter((id) => id !== productId)
+      return value ? [productId, ...others] : others
+    })
+    // With nothing in flight, the server holds the opposite of what was just asked for.
+    if (!queue.current.has(productId)) confirmed.current.set(productId, !saved)
+    apply(saved)
+    const request = (queue.current.get(productId) ?? Promise.resolve()).catch(() => {})
+      .then(() => wishlistRequest(user, { method: saved ? 'POST' : 'DELETE', body: JSON.stringify({ productId }) }))
+      .then(() => { confirmed.current.set(productId, saved) })
+    queue.current.set(productId, request)
+    try { await request }
+    catch (cause) {
+      // A newer click replaces this one, so only the latest may roll the heart back.
+      if (queue.current.get(productId) === request && userRef.current === user) apply(confirmed.current.get(productId) ?? !saved)
+      throw cause
+    } finally {
+      if (queue.current.get(productId) === request) queue.current.delete(productId)
+    }
   }, [])
 
   return <WishlistContext.Provider value={{ ids, ready, signedIn, error, start, setSaved }}>{children}</WishlistContext.Provider>

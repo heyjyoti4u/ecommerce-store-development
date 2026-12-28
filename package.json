@@ -15,6 +15,7 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "lockfile:sync": "pnpm install --lockfile-only --no-frozen-lockfile",
     "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts",
+    "test:integration": "node --experimental-strip-types --no-warnings --import ./tests/integration/loader.mjs --test tests/integration/*.test.ts",
     "test:db": "bash scripts/test-db.sh"
   },
   "dependencies": {
