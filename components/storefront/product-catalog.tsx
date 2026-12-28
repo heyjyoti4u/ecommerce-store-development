@@ -34,12 +34,12 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
   const check = (label: string, checked: boolean, onChange: () => void, swatch?: string) => <label className="filter-option" key={label}><input type="checkbox" checked={checked} onChange={onChange} />{swatch && <i style={{ background: swatch }} aria-hidden="true" />}{label}</label>
 
   return <div className="catalog">
-    <nav className="category-row" aria-label="Product categories">
+    {/*<nav className="category-row" aria-label="Product categories">
       {categories.map((name) => linked
         // Real links on the shop page, so each category has its own address.
         ? <Link key={name} href={name === 'Everything' ? '/products' : `/products?category=${name}`} scroll={false} className={`category-chip ${category === name ? 'is-active' : ''}`} aria-current={category === name ? 'page' : undefined}>{name}</Link>
         : <button key={name} type="button" className={`category-chip ${category === name ? 'is-active' : ''}`} aria-pressed={category === name} onClick={() => { setCategory(name); setFilters(noFilters) }}>{name}</button>)}
-    </nav>
+    </nav> */}
 
     <div className="catalog-toolbar">
       <button type="button" className="filter-toggle" aria-expanded={open} aria-controls="catalog-filters" onClick={() => setOpen((value) => !value)}>
