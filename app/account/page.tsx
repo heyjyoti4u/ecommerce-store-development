@@ -148,6 +148,7 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
   const [profile, setProfile] = useState<Profile | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [cancellingOrder, setCancellingOrder] = useState('')
+  const [orderTab, setOrderTab] = useState('waiting')
   const [confirmCancel, setConfirmCancel] = useState<Order | null>(null)
   const [hasMoreOrders, setHasMoreOrders] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -253,10 +254,12 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
   const cancelledOrders = orders.filter((order) => order.status === 'cancelled')
   // A shipped or delivered order has evidently been accepted, even if nobody marked it.
   const isApproved = (order: Order) => order.cod_whatsapp_status === 'confirmed' || ['shipped', 'delivered'].includes(order.status)
-  const orderSections = [
-    { title: 'Waiting for approval', empty: 'No orders are waiting for approval.', list: openOrders.filter((order) => !isApproved(order)) },
-    { title: 'Approved', empty: 'No approved orders yet.', list: openOrders.filter(isApproved) },
+  const orderTabs = [
+    { key: 'waiting', label: 'Not approved', empty: 'No orders are waiting for approval.', list: openOrders.filter((order) => !isApproved(order)) },
+    { key: 'approved', label: 'Approved', empty: 'No approved orders yet.', list: openOrders.filter(isApproved) },
+    { key: 'cancelled', label: 'Cancelled', empty: 'No cancelled orders.', list: cancelledOrders },
   ]
+  const activeTab = orderTabs.find((tab) => tab.key === orderTab) ?? orderTabs[0]
   const renderOrder = (order: Order) => <article className="account-order" key={order.id}>
           <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
           <span className="account-order-status">{orderStatusLabels[order.status] || order.status} · Payment: {paymentLabels[order.payment_status] || order.payment_status}</span>
@@ -289,8 +292,8 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
       </section>
       <section className="account-orders"><div className="account-orders-heading"><Package size={20}/><h2>Order history</h2></div>
         {loading ? <LinesSkeleton label="Loading your orders" /> : !orders.length ? <EmptyState icon={<Package size={22} />} title="No orders yet" text="Your orders and their tracking will appear here." action={{ label: 'Start shopping', href: '/products' }} /> : <>
-          {orderSections.map(({ title, empty, list }) => <section className="account-order-section" key={title}><h3>{title} <span>{list.length}</span></h3>{list.length ? list.map(renderOrder) : <p className="account-order-empty">{empty}</p>}</section>)}
-          {cancelledOrders.length > 0 && <details className="account-order-section"><summary>Cancelled orders <span>{cancelledOrders.length}</span></summary>{cancelledOrders.map(renderOrder)}</details>}
+          <div className="order-tabs">{orderTabs.map((tab) => <button type="button" key={tab.key} aria-pressed={tab === activeTab} onClick={() => setOrderTab(tab.key)}>{tab.label} <span>{tab.list.length}</span></button>)}</div>
+          {activeTab.list.length ? activeTab.list.map(renderOrder) : <p className="account-order-empty">{activeTab.empty}</p>}
         </>}
         {!loading && hasMoreOrders && <button className="verification-back" type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore ? 'Loading…' : 'Show older orders'}</button>}
       </section>

@@ -2268,11 +2268,10 @@ main.store-page, main.route-loading { min-height: 100vh; min-height: 100svh; }
 .confirm-dialog-actions { display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
 .confirm-dialog-keep { padding:0 18px; min-height:42px; border:1px solid #111; background:#fff; font-size:12px; font-weight:600; }
 
-/* Order history: separate sections, scrolling with the page */
-.account-order-section { margin-top:22px; border:1px solid var(--border); padding:0 18px; }
-.account-order-section h3, .account-order-section summary { margin:0 -18px; padding:14px 18px; background:#f5f5f5; font:600 13px 'DM Sans Variable',Arial,sans-serif; }
-.account-order-section summary { cursor:pointer; }
-.account-order-section h3 span, .account-order-section summary span { margin-left:6px; color:#777; font-weight:400; }
-.account-order-section .account-order:last-child { border-bottom:0; }
+/* Order history sub-tabs */
+.order-tabs { display:flex; flex-wrap:wrap; gap:0 22px; border-bottom:1px solid var(--border); }
+.order-tabs button { padding:14px 0 11px; margin-bottom:-1px; border:0; border-bottom:2px solid transparent; background:none; font-size:13px; font-weight:600; color:#777; cursor:pointer; }
+.order-tabs button[aria-pressed="true"] { border-bottom-color:#111; color:#111; }
+.order-tabs button span { margin-left:4px; font-weight:400; }
 .account-order-empty { margin:0; padding:14px 0; font-size:12.5px; color:#686868; }
 .account-page > .store-page-heading .section-intro { margin-left:auto; margin-right:auto; text-align:center; }
