@@ -249,6 +249,26 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
     finally { setCancellingOrder('') }
   }
 
+  const openOrders = orders.filter((order) => order.status !== 'cancelled')
+  const cancelledOrders = orders.filter((order) => order.status === 'cancelled')
+  // A shipped or delivered order has evidently been accepted, even if nobody marked it.
+  const isApproved = (order: Order) => order.cod_whatsapp_status === 'confirmed' || ['shipped', 'delivered'].includes(order.status)
+  const orderSections = [
+    { title: 'Waiting for approval', empty: 'No orders are waiting for approval.', list: openOrders.filter((order) => !isApproved(order)) },
+    { title: 'Approved', empty: 'No approved orders yet.', list: openOrders.filter(isApproved) },
+  ]
+  const renderOrder = (order: Order) => <article className="account-order" key={order.id}>
+          <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
+          <span className="account-order-status">{orderStatusLabels[order.status] || order.status} · Payment: {paymentLabels[order.payment_status] || order.payment_status}</span>
+          {order.status !== 'cancelled' && order.status !== 'pending_payment' && <div className="account-tracking"><div className="account-tracking-rail"><span style={{width:`${Math.max(0,stages.indexOf(order.status))*100/3}%`}}/></div><ol className="account-tracking-steps">{['Order confirmed','Processing','Shipped','Delivered'].map((label:string,i:number)=><li key={label} className={stages.indexOf(order.status)>=i?'complete':''}><span className="account-tracking-dot"/><span>{label}</span></li>)}</ol></div>}
+          {['confirmed','processing'].includes(order.status) && !isApproved(order) && <div className="order-wa"><p>Send us a WhatsApp message to confirm this order.</p><a className="button-dark" href={whatsappConfirmUrl(order.order_number, order.payment_method === 'cod')} target="_blank" rel="noreferrer">Confirm order on WhatsApp</a></div>}
+          {order.tracking_number && <p className="account-order-note">Tracking ID · <strong>{order.tracking_number}</strong>{order.courier_partner ? ` · ${order.courier_partner}` : ''}</p>}
+          <div className="account-order-items">{(order.order_items||[]).map((item,i)=><p key={i}>{item.product_name} · {item.color} / {item.size} × {item.quantity}</p>)}</div>
+          {(order.status_history||[]).length>0 && <ol className="account-order-timeline">{order.status_history.map((event)=><li key={event.id}><span>{orderStatusLabels[event.new_status]||event.new_status}</span><time>{new Date(event.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</time>{event.note&&<small>{event.note}</small>}</li>)}</ol>}
+          {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>setConfirmCancel(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
+          {order.status === 'cancelled' && ['paid','refund_pending'].includes(order.payment_status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Checking…' : 'Check refund status'}</button>}
+        </article>
+
   return <><StoreHeader /><main className="store-page account-page">
     <div className="store-breadcrumb"><Link href="/">Home</Link><span>/</span> My account</div>
     <div className="store-page-heading"><span className="section-kicker">Your ORO account</span><h1 className="section-title">A little more you.</h1><p className="section-intro">Your details, delivery address and every order in one place.</p></div>
@@ -268,19 +288,10 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
         <button className="account-signout" type="button" onClick={()=>void onSignOut()}><LogOut size={15}/> Sign out</button>
       </section>
       <section className="account-orders"><div className="account-orders-heading"><Package size={20}/><h2>Order history</h2></div>
-        {loading ? <LinesSkeleton label="Loading your orders" /> : !orders.length ? <EmptyState icon={<Package size={22} />} title="No orders yet" text="Your orders and their tracking will appear here." action={{ label: 'Start shopping', href: '/products' }} /> : <div className="account-orders-list">{orders.map((order)=><article className="account-order" key={order.id}>
-          <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
-          <span className="account-order-status">{orderStatusLabels[order.status] || order.status} · Payment: {paymentLabels[order.payment_status] || order.payment_status}</span>
-          {order.status !== 'cancelled' && order.status !== 'pending_payment' && <div className="account-tracking"><div className="account-tracking-rail"><span style={{width:`${Math.max(0,stages.indexOf(order.status))*100/3}%`}}/></div><ol className="account-tracking-steps">{['Order confirmed','Processing','Shipped','Delivered'].map((label:string,i:number)=><li key={label} className={stages.indexOf(order.status)>=i?'complete':''}><span className="account-tracking-dot"/><span>{label}</span></li>)}</ol></div>}
-          {['confirmed','processing'].includes(order.status) && (order.cod_whatsapp_status === 'confirmed'
-            ? <p className="order-approved">✓ Order approved</p>
-            : <div className="order-wa"><p>Not approved yet. Send us a WhatsApp message to confirm this order.</p><a className="button-dark" href={whatsappConfirmUrl(order.order_number, order.payment_method === 'cod')} target="_blank" rel="noreferrer">Confirm order on WhatsApp</a></div>)}
-          {order.tracking_number && <p className="account-order-note">Tracking ID · <strong>{order.tracking_number}</strong>{order.courier_partner ? ` · ${order.courier_partner}` : ''}</p>}
-          <div className="account-order-items">{(order.order_items||[]).map((item,i)=><p key={i}>{item.product_name} · {item.color} / {item.size} × {item.quantity}</p>)}</div>
-          {(order.status_history||[]).length>0 && <ol className="account-order-timeline">{order.status_history.map((event)=><li key={event.id}><span>{orderStatusLabels[event.new_status]||event.new_status}</span><time>{new Date(event.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</time>{event.note&&<small>{event.note}</small>}</li>)}</ol>}
-          {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>setConfirmCancel(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
-          {order.status === 'cancelled' && ['paid','refund_pending'].includes(order.payment_status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Checking…' : 'Check refund status'}</button>}
-        </article>)}</div>}
+        {loading ? <LinesSkeleton label="Loading your orders" /> : !orders.length ? <EmptyState icon={<Package size={22} />} title="No orders yet" text="Your orders and their tracking will appear here." action={{ label: 'Start shopping', href: '/products' }} /> : <>
+          {orderSections.map(({ title, empty, list }) => <section className="account-order-section" key={title}><h3>{title} <span>{list.length}</span></h3>{list.length ? list.map(renderOrder) : <p className="account-order-empty">{empty}</p>}</section>)}
+          {cancelledOrders.length > 0 && <details className="account-order-section"><summary>Cancelled orders <span>{cancelledOrders.length}</span></summary>{cancelledOrders.map(renderOrder)}</details>}
+        </>}
         {!loading && hasMoreOrders && <button className="verification-back" type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore ? 'Loading…' : 'Show older orders'}</button>}
       </section>
     </div>
