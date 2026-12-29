@@ -9,6 +9,7 @@ import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
 import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { shippingFor } from '@/lib/promotions'
+import ExistingAccountDialog from '@/components/existing-account-dialog'
 import { confirmAction } from '@/lib/confirm'
 import VerifyEmailDialog, { type VerifyState } from '@/components/verify-email-dialog'
 import { FormSkeleton } from '@/components/skeleton'
@@ -46,6 +47,14 @@ function attemptContents(attempt: Attempt | null) {
   } catch { return null }
 }
 
+/** Details typed before signing in, if they were typed for this email. */
+function readTypedDetails(email: string | null): CheckoutFields | null {
+  try {
+    const typed = JSON.parse(sessionStorage.getItem('oro-checkout-details') ?? 'null') as CheckoutFields | null
+    return typed && email && typed.email.trim().toLowerCase() === email.toLowerCase() ? typed : null
+  } catch { return null }
+}
+
 function loadRazorpay() {
   return new Promise<void>((resolve, reject) => {
     if (window.Razorpay) return resolve()
@@ -69,6 +78,7 @@ export default function CheckoutPage() {
   const [verificationMessage, setVerificationMessage] = useState('')
   const [verifyDialog, setVerifyDialog] = useState<VerifyState | null>(null)
   const [resending, setResending] = useState(false)
+  const [existingEmail, setExistingEmail] = useState('')
   const [authLoading, setAuthLoading] = useState(true)
   const [error, setError] = useState('')
   const [pinStatus, setPinStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid' | 'unavailable'>('idle')
@@ -104,7 +114,11 @@ export default function CheckoutPage() {
             if (!response.ok) throw new Error(result.error ?? 'Could not load your account.')
             if (!active) return
             const profile = result.profile
-            setForm({ name: profile.full_name ?? '', email: currentUser.email ?? profile.email ?? '', phone: digitsOnly(profile.phone ?? ''), address: (profile.address ?? '').split('\n')[0] ?? '', address2: (profile.address ?? '').split('\n').slice(1).join('\n'), city: profile.city ?? '', state: profile.state ?? '', postal: profile.postal_code ?? '' })
+            const saved = { name: profile.full_name ?? '', email: currentUser.email ?? profile.email ?? '', phone: digitsOnly(profile.phone ?? ''), address: (profile.address ?? '').split('\n')[0] ?? '', address2: (profile.address ?? '').split('\n').slice(1).join('\n'), city: profile.city ?? '', state: profile.state ?? '', postal: profile.postal_code ?? '' }
+            const typed = readTypedDetails(currentUser.email)
+            // A typed PIN brings its own city and state, so the address moves as one block.
+            const address = typed?.postal ? typed : saved
+            setForm({ name: typed?.name || saved.name, email: saved.email, phone: typed?.phone || saved.phone, address: address.address, address2: address.address2, city: address.city, state: address.state, postal: address.postal })
           } catch (cause) {
             if (active) setError(cause instanceof Error ? cause.message : 'Could not load your account.')
           } finally {
@@ -375,7 +389,7 @@ export default function CheckoutPage() {
           if (form.name.trim()) await credential.user.updateProfile({ displayName: form.name.trim() })
           activeUser = credential.user
         } catch (cause) {
-          if ((cause as { code?: string })?.code === 'auth/email-already-in-use') throw new Error('An ORO account already exists with this email. Please sign in using your existing account, then return to checkout.')
+          if ((cause as { code?: string })?.code === 'auth/email-already-in-use') { setExistingEmail(email); return }
           throw cause
         }
         setUser(activeUser)
@@ -429,6 +443,7 @@ export default function CheckoutPage() {
         return
       }
       writeAttempt(null)
+      try { sessionStorage.removeItem('oro-checkout-details') } catch { /* storage may be disabled */ }
       clear()
       router.push(`/order-confirmation?order=${encodeURIComponent(result.orderNumber)}&total=${encodeURIComponent(String(result.total))}&cod=${paymentMethod === 'cod' ? '1' : '0'}`)
     } catch (cause) {
@@ -469,6 +484,7 @@ export default function CheckoutPage() {
       </form>
       <aside className="cart-order-summary"><h2>Order summary</h2><div className="checkout-order-lines">{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{selectedGift && <div><span>Complimentary gift · {selectedGift.name}</span><span>FREE</span></div>}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p className="checkout-order-summary-note">Secure order placement · All prices in INR (₹).</p></aside>
     </div>}
+    {existingEmail && <ExistingAccountDialog email={existingEmail} onClose={() => setExistingEmail('')} />}
     {verifyDialog && <VerifyEmailDialog state={verifyDialog} email={user?.email ?? form.email} resending={resending} onResend={() => void resendVerification()} onChangeEmail={() => void changeEmail()} onClose={() => setVerifyDialog(null)} />}
   </main></>
 }

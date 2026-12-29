@@ -2308,3 +2308,12 @@ main.store-page, main.route-loading { min-height: 100vh; min-height: 100svh; }
 .account-auth .verification-back { margin-top:12px; }
 .verify-change { display:inline-block; margin-top:14px; padding:4px; border:0; background:none; color:#111; font-size:12.5px; font-weight:700; text-decoration:underline; cursor:pointer; }
 .account-auth > .verification-back { display:block; margin-left:auto; margin-right:auto; }
+
+/* Guest email that already has an account */
+.existing-dialog { text-align:center; }
+.existing-icon { display:inline-grid; place-items:center; width:54px; height:54px; border-radius:50%; background:#f1f1f1; margin-bottom:12px; }
+.existing-dialog p strong { color:#111; overflow-wrap:anywhere; }
+.existing-main, .existing-second { display:flex; align-items:center; justify-content:center; width:100%; min-height:46px; border:1px solid #111; font-size:13px; font-weight:700; cursor:pointer; }
+.existing-main { background:#111; color:#fff; }
+.existing-second { margin-top:10px; background:#fff; color:#111; }
+.existing-dialog .existing-sent { margin:12px 0 0; color:#1b8a4b; font-weight:600; }
