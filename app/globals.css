@@ -2298,3 +2298,12 @@ main.store-page, main.route-loading { min-height: 100vh; min-height: 100svh; }
 .account-auth .detail-note a { color:#111; font-weight:700; }
 .account-auth-tabs button { color:#333; font-weight:700; }
 .account-auth .button-dark { font-weight:700; }
+
+/* Ways out of the email confirmation step */
+.account-exits { display:grid; gap:10px; margin-top:18px; padding-top:18px; border-top:1px solid var(--border); text-align:center; }
+.account-exits p { margin:0; font-size:12.5px; color:#5e5e5e; }
+.account-exits button { min-height:44px; border:1px solid #111; background:#fff; color:#111; font-size:13px; font-weight:700; cursor:pointer; }
+.account-exits a { font-size:13px; font-weight:700; color:#111; text-decoration:underline; text-underline-offset:3px; }
+.account-auth .verification-back { margin-top:12px; }
+.verify-change { display:inline-block; margin-top:14px; padding:4px; border:0; background:none; color:#111; font-size:12.5px; font-weight:700; text-decoration:underline; cursor:pointer; }
+.account-auth > .verification-back { display:block; margin-left:auto; margin-right:auto; }

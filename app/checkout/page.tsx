@@ -221,6 +221,18 @@ export default function CheckoutPage() {
     setResending(false)
   }
 
+  // A mistyped address can be corrected: drop the unconfirmed account and unlock the field.
+  async function changeEmail() {
+    setVerifyDialog(null); setError('')
+    try {
+      sessionStorage.setItem('oro-checkout-details', JSON.stringify(form))
+      await (await getFirebaseAuth()).signOut()
+      setUser(null); setVerificationPending(false); setVerificationMessage('')
+    } catch {
+      setError('Could not change the email. Please reload the page and try again.')
+    }
+  }
+
   // Forget a remembered order that was paid, and take what it covered out of the bag.
   function settlePaidAttempt(message: string) {
     for (const line of attemptContents(readAttempt())?.items ?? []) remove(`${line.product_id}:${line.size}:${line.color}`)
@@ -443,7 +455,7 @@ export default function CheckoutPage() {
         <h2>Delivery address</h2>
         {!user && <><p className="detail-note">Enter your details. We’ll create your ORO customer account securely and verify your email—no password or signup form needed.</p><p className="detail-note">Already have an ORO account? <Link href="/account/signin?next=%2Fcheckout">Sign in</Link></p></>}
         {verificationMessage && <p className="checkout-auth-prompt" role="status">{verificationMessage}</p>}
-        {verificationPending && <p className="checkout-auth-prompt" role="status">Waiting for email verification. Keep this checkout open.</p>}
+        {verificationPending && <p className="checkout-auth-prompt" role="status">Waiting for email verification. Keep this checkout open. <button type="button" className="verify-change" onClick={() => void changeEmail()}>Wrong email? Change it</button></p>}
         <div className="checkout-fields">
           {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Address line 1', 'text', 'address-line1'], ['address2', 'Address line 2 (optional)', 'text', 'address-line2'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' || key === 'address2' ? 'full' : ''}`} key={key}>{label}{key === 'phone' ? <span className="checkout-phone-input"><span className="checkout-phone-code">+91</span><input type="tel" autoComplete="tel-national" inputMode="numeric" required minLength={10} maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile number" value={form.phone} onChange={(event) => setForm({ ...form, phone: digitsOnly(event.target.value) })} /></span> : <input type={type} autoComplete={autocomplete} inputMode={key === 'postal' ? 'numeric' : undefined} required={key !== 'address2'} maxLength={key === 'postal' ? 6 : 240} value={form[key]} onChange={(event) => key === 'postal' ? updatePostal(event.target.value) : setForm({ ...form, [key]: event.target.value })} readOnly={(key === 'email' && Boolean(user)) || ((key === 'city' || key === 'state') && pinStatus === 'valid')} />}</label>)}
           {pinStatus !== 'idle' && <p className={`checkout-pin-status ${pinStatus}`} role="status">{pinStatus === 'checking' ? 'Checking PIN code…' : pinStatus === 'valid' ? 'PIN code verified. City / district and state filled automatically.' : pinStatus === 'invalid' ? 'PIN code not found. Check the 6 digits and try again.' : 'PIN lookup is unavailable right now. Please type your city and state.'}</p>}
@@ -457,6 +469,6 @@ export default function CheckoutPage() {
       </form>
       <aside className="cart-order-summary"><h2>Order summary</h2><div className="checkout-order-lines">{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{selectedGift && <div><span>Complimentary gift · {selectedGift.name}</span><span>FREE</span></div>}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p className="checkout-order-summary-note">Secure order placement · All prices in INR (₹).</p></aside>
     </div>}
-    {verifyDialog && <VerifyEmailDialog state={verifyDialog} email={user?.email ?? form.email} resending={resending} onResend={() => void resendVerification()} onClose={() => setVerifyDialog(null)} />}
+    {verifyDialog && <VerifyEmailDialog state={verifyDialog} email={user?.email ?? form.email} resending={resending} onResend={() => void resendVerification()} onChangeEmail={() => void changeEmail()} onClose={() => setVerifyDialog(null)} />}
   </main></>
 }

@@ -4,9 +4,9 @@ import { useEffect, useRef } from 'react'
 import StatusRing from '@/components/status-ring'
 
 export type VerifyState = 'waiting' | 'verified' | 'failed'
-type Props = { state: VerifyState; email: string; resending: boolean; onResend: () => void; onClose: () => void }
+type Props = { state: VerifyState; email: string; resending: boolean; onResend: () => void; onChangeEmail: () => void; onClose: () => void }
 
-export default function VerifyEmailDialog({ state, email, resending, onResend, onClose }: Props) {
+export default function VerifyEmailDialog({ state, email, resending, onResend, onChangeEmail, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { if (!ref.current?.open) ref.current?.showModal() }, [])
   const title = state === 'verified' ? 'Verification successful' : state === 'failed' ? 'Could not confirm your email' : 'Waiting for verification'
@@ -23,6 +23,7 @@ export default function VerifyEmailDialog({ state, email, resending, onResend, o
           <button type="button" className="confirm-dialog-yes" disabled={resending} onClick={onResend}>{resending ? 'Sending…' : 'Resend email'}</button>
         </>}
       </div>
+      {state !== 'verified' && <button type="button" className="verify-change" onClick={onChangeEmail}>Wrong email? Change it</button>}
     </div>
   </dialog>
 }

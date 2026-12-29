@@ -130,13 +130,19 @@ export default function AccountPage() {
     setUser(null)
   }
 
+  // Leaving an unconfirmed account loses nothing, so this does not ask first.
+  async function leaveTo(path: string) {
+    try { await (await getFirebaseAuth()).signOut() } catch { /* leave the page anyway */ }
+    window.location.assign(path)
+  }
+
   if (!ready) {
     return <><StoreHeader /><main className="store-page account-page"><div className="page-loader"><StatusRing label="Checking your sign-in" /></div></main></>
   }
 
   if (waiting) {
     const emailSendFailed = new URLSearchParams(window.location.search).get('emailSendFailed') === '1'
-    return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">One last step</span><h1>Waiting for your confirmation</h1><p>We’ll open your ORO account after you confirm <strong>{user.email}</strong>.</p><div className="account-alert" role="status">{emailSendFailed ? 'Your account was created, but the confirmation email could not be sent. Use Resend confirmation email below.' : 'Open the latest confirmation email and tap the link. This page updates by itself.'}</div>{error && <p className="account-alert account-error" role="alert">{error}</p>}{message && <p className="account-alert" role="status">{message}</p>}<button className="button-dark full-width" type="button" disabled={saving} onClick={() => void checkEmailVerification()}>{saving ? 'Checking…' : "I've confirmed — open my account"}</button><button className="verification-back" type="button" disabled={saving} onClick={() => void sendEmailVerification()}>{saving ? 'Please wait…' : 'Resend confirmation email'}</button><button className="verification-back" type="button" onClick={() => void signOut()}>Use another account</button></section></main></>
+    return <><StoreHeader /><main className="store-page account-page"><section className="account-auth"><span className="section-kicker">One last step</span><h1>Waiting for your confirmation</h1><p>We’ll open your ORO account after you confirm <strong>{user.email}</strong>.</p><div className="account-alert" role="status">{emailSendFailed ? 'Your account was created, but the confirmation email could not be sent. Use Resend confirmation email below.' : 'Open the latest confirmation email and tap the link. This page updates by itself.'}</div>{error && <p className="account-alert account-error" role="alert">{error}</p>}{message && <p className="account-alert" role="status">{message}</p>}<button className="button-dark full-width" type="button" disabled={saving} onClick={() => void checkEmailVerification()}>{saving ? 'Checking…' : "I've confirmed — open my account"}</button><button className="verification-back" type="button" disabled={saving} onClick={() => void sendEmailVerification()}>{saving ? 'Please wait…' : 'Resend confirmation email'}</button><div className="account-exits"><p>Wrong email, or not getting the mail?</p><button type="button" onClick={() => void leaveTo('/account/signup')}>Change email / Sign up again</button><button type="button" onClick={() => void leaveTo('/account/signin')}>Back to sign in</button><Link href="/products">Continue shopping</Link></div></section></main></>
   }
 
   if (!user && new URLSearchParams(window.location.search).get('emailVerified') === '1') {
