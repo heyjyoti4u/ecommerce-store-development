@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import StoreHeader from '@/components/store-header'
+import CheckoutHeader from '@/components/checkout-header'
 import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
 import { getFirebaseAuth, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
@@ -396,18 +396,17 @@ export default function CheckoutPage() {
   }
 
   const pendingPanel = pendingOrderId && user ? <div className="checkout-pending">
-    <p className="detail-note">You have an online order that is saved but not paid. It keeps those items reserved until you pay or cancel.</p>
+    <p className="detail-note">You have an online order that is saved but not paid. It keeps those items reserved until you pay or cancel. To order something different or switch to cash on delivery, cancel it first.</p>
     <button type="button" className="button-dark" onClick={() => void resumePayment()} disabled={resuming || cancellingPending || authLoading}>{resuming ? 'Please wait…' : 'Resume payment'}</button>
     <button type="button" className="verification-send" onClick={() => void cancelPendingOrder()} disabled={resuming || cancellingPending}>{cancellingPending ? 'Cancelling…' : 'Cancel my unpaid order'}</button>
   </div> : null
 
-  if (!hydrated) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><FormSkeleton label="Loading your bag" /></main></>
+  if (!hydrated) return <><CheckoutHeader /><main className="store-page narrow-page checkout-page"><FormSkeleton label="Loading your bag" /></main></>
 
-  if (!items.length) return <><StoreHeader /><main className="store-page narrow-page checkout-page"><Link className="checkout-back-link" href="/products">← Back to products</Link><div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">Your bag is empty.</h1><Link className="button-dark" href="/products">Back to products</Link></div>{pendingPanel}{notice && <p className="checkout-auth-prompt" role="status">{notice}</p>}{error && <p className="checkout-error" role="alert">{error}</p>}</main></>
+  if (!items.length) return <><CheckoutHeader /><main className="store-page narrow-page checkout-page"><div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">Your bag is empty.</h1><Link className="button-dark" href="/products">Back to products</Link></div>{pendingPanel}{notice && <p className="checkout-auth-prompt" role="status">{notice}</p>}{error && <p className="checkout-error" role="alert">{error}</p>}</main></>
 
-  return <><StoreHeader /><main className="store-page narrow-page checkout-page">
-    <Link className="checkout-back-link" href="/products">← Back to products</Link>
-    <div className="store-page-heading"><span className="section-kicker">SECURE CHECKOUT</span><h1 className="section-title">A few details.</h1><p className="section-intro">Confirm your delivery details and choose how you would like to pay.</p></div>
+  return <><CheckoutHeader /><main className="store-page narrow-page checkout-page">
+    <div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">A few details.</h1><p className="section-intro">Confirm your delivery details and choose how you would like to pay.</p></div>
     {authLoading ? <FormSkeleton label="Preparing secure checkout" /> : <div className="checkout-layout">
       <form className="checkout-page-form" onSubmit={placeOrder}>
         <h2>Delivery address</h2>
