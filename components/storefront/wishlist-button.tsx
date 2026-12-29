@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Heart } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { confirmAction } from '@/lib/confirm'
 import { useWishlist } from '@/components/storefront/wishlist-store'
 
 export default function WishlistButton({ productId, className = '', showLabel = false }: { productId: string; className?: string; showLabel?: boolean }) {
@@ -13,6 +14,7 @@ export default function WishlistButton({ productId, className = '', showLabel = 
 
   async function toggle() {
     if (!signedIn) { router.push(`/account/signin?next=${encodeURIComponent(window.location.pathname)}`); return }
+    if (saved && !await confirmAction({ title: 'Remove from wishlist?', confirmLabel: 'Remove', cancelLabel: 'Keep it' })) return
     setMessage('')
     try {
       await setSaved(productId, !saved)

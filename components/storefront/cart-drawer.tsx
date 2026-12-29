@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, X } from 'lucide-react'
+import { confirmRemoveFromBag } from '@/lib/confirm'
 import { useDialogFocus } from '@/components/storefront/use-dialog-focus'
 import { cartKey, useCart } from '@/components/storefront/cart-store'
 import { formatPrice, getProductImages } from '@/lib/store-products'
@@ -84,13 +85,13 @@ export default function CartDrawer() {
                     <h3>{item.product.name}</h3>
                     <p>{[item.color, item.size].filter(Boolean).join(' · ')}</p>
                     <div className="quantity-control" aria-label={'Quantity for ' + item.product.name}>
-                      <button type="button" aria-label={'Decrease ' + item.product.name + ' quantity'} onClick={() => setQuantity(cartKey(item), item.quantity - 1)}><Minus size={12} /></button>
+                      <button type="button" aria-label={'Decrease ' + item.product.name + ' quantity'} onClick={async () => { if (item.quantity > 1 || await confirmRemoveFromBag(item.product.name)) setQuantity(cartKey(item), item.quantity - 1) }}><Minus size={12} /></button>
                       <span>{item.quantity}</span>
                       <button type="button" aria-label={'Increase ' + item.product.name + ' quantity'} disabled={getVariantStock(item.product, item.size, item.color) !== null && item.quantity >= Math.min(10, getVariantStock(item.product, item.size, item.color) ?? 0)} onClick={() => setQuantity(cartKey(item), item.quantity + 1)}><Plus size={12} /></button>
                     </div>
                     {getVariantStock(item.product, item.size, item.color) === 0 && <small className="cell-sub" role="status">Out of stock — remove this item to continue</small>}
                     <div className="cart-line-actions">
-                      <button className="remove-link" type="button" onClick={() => remove(cartKey(item))}>Remove</button>
+                      <button className="remove-link" type="button" onClick={async () => { if (await confirmRemoveFromBag(item.product.name)) remove(cartKey(item)) }}>Remove</button>
                       <WishlistButton productId={item.product.id} className="cart-line-wishlist" showLabel />
                     </div>
                   </div>

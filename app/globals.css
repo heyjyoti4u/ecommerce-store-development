@@ -2275,3 +2275,26 @@ main.store-page, main.route-loading { min-height: 100vh; min-height: 100svh; }
 .order-tabs button span { margin-left:4px; font-weight:400; }
 .account-order-empty { margin:0; padding:14px 0; font-size:12.5px; color:#686868; }
 .account-page > .store-page-heading .section-intro { margin-left:auto; margin-right:auto; text-align:center; }
+
+/* Popups, loader and account actions */
+.confirm-dialog-yes { padding:0 20px; min-height:42px; border:1px solid #111; background:#111; color:#fff; font-size:12px; font-weight:700; cursor:pointer; }
+.confirm-dialog-yes:disabled { opacity:.6; }
+.confirm-dialog-keep { cursor:pointer; }
+.verify-dialog { text-align:center; }
+.verify-dialog .confirm-dialog-actions { justify-content:center; }
+.status-ring { display:inline-block; width:58px; height:58px; color:#111; }
+.status-ring svg { width:100%; height:100%; }
+.status-ring.loading svg { animation:ring-turn 1s linear infinite; }
+.status-ring.success { color:#1b8a4b; }
+.status-ring.error { color:#c0362c; }
+.status-ring-mark { stroke-dasharray:1; stroke-dashoffset:1; animation:ring-draw .45s .1s ease-out forwards; }
+.page-loader { min-height:55svh; display:grid; place-items:center; }
+@keyframes ring-turn { to { transform:rotate(360deg); } }
+@keyframes ring-draw { to { stroke-dashoffset:0; } }
+.account-profile > .account-signout { color:#111; font-size:13px; font-weight:700; border:1px solid #111; padding:11px 18px; }
+.account-profile > .account-signout:hover { background:#111; color:#fff; }
+.account-auth .auth-switch-link, .account-auth .verification-back, .checkout-page-form .detail-note a { color:#111; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.account-auth .auth-switch-note { color:#222; font-weight:500; }
+.account-auth .detail-note a { color:#111; font-weight:700; }
+.account-auth-tabs button { color:#333; font-weight:700; }
+.account-auth .button-dark { font-weight:700; }

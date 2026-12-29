@@ -7,8 +7,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import CheckoutHeader from '@/components/checkout-header'
 import { useCart } from '@/components/storefront/cart-store'
 import { formatPrice } from '@/lib/store-products'
-import { getFirebaseAuth, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
+import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { shippingFor } from '@/lib/promotions'
+import { confirmAction } from '@/lib/confirm'
+import VerifyEmailDialog, { type VerifyState } from '@/components/verify-email-dialog'
 import { FormSkeleton } from '@/components/skeleton'
 
 declare global {
@@ -65,6 +67,8 @@ export default function CheckoutPage() {
   const [user, setUser] = useState<any>(null)
   const [verificationPending, setVerificationPending] = useState(false)
   const [verificationMessage, setVerificationMessage] = useState('')
+  const [verifyDialog, setVerifyDialog] = useState<VerifyState | null>(null)
+  const [resending, setResending] = useState(false)
   const [authLoading, setAuthLoading] = useState(true)
   const [error, setError] = useState('')
   const [pinStatus, setPinStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid' | 'unavailable'>('idle')
@@ -181,9 +185,10 @@ export default function CheckoutPage() {
         setForm((current) => ({ ...current, name: current.name || result.profile.full_name || '', email: user.email || current.email, phone: digitsOnly(current.phone || result.profile.phone || '') }))
         setVerificationPending(false)
         setVerificationMessage('Email verified. Your checkout is ready.')
+        setVerifyDialog('verified')
         sessionStorage.removeItem('oro-checkout-details')
       } catch (cause) {
-        if (active && cause instanceof Error) setError(cause.message)
+        if (active && cause instanceof Error) { setError(cause.message); setVerifyDialog((current) => current && 'failed') }
       } finally { checking = false }
     }
     const timer = window.setInterval(() => { void checkVerification() }, 3000)
@@ -191,6 +196,30 @@ export default function CheckoutPage() {
     return () => { active = false; window.clearInterval(timer) }
   }, [user?.uid, user?.emailVerified])
 
+
+  // Stop saying "waiting" if the link is never opened. Checking continues behind it.
+  useEffect(() => {
+    if (verifyDialog !== 'waiting') return
+    const timer = window.setTimeout(() => setVerifyDialog('failed'), 3 * 60 * 1000)
+    return () => window.clearTimeout(timer)
+  }, [verifyDialog])
+
+  async function sendVerification(target: any) {
+    setVerifyDialog('waiting')
+    try {
+      await sendFirebaseVerificationEmail(target, `${window.location.origin}/checkout?emailVerified=1`)
+    } catch (cause) {
+      setVerifyDialog('failed')
+      setError(getFirebaseEmailErrorMessage(cause, 'verification'))
+    }
+  }
+
+  async function resendVerification() {
+    if (!user || resending) return
+    setResending(true); setError('')
+    await sendVerification(user)
+    setResending(false)
+  }
 
   // Forget a remembered order that was paid, and take what it covered out of the bag.
   function settlePaidAttempt(message: string) {
@@ -319,6 +348,7 @@ export default function CheckoutPage() {
     event.preventDefault()
     if (!items.length || saving) return
     setError('')
+    if (user?.emailVerified && !await confirmAction({ title: 'Place this order?', text: `${formatPrice(subtotal + shipping)} · ${paymentMethod === 'cod' ? 'Cash on delivery' : 'Online payment'}`, confirmLabel: paymentMethod === 'cod' ? 'Yes, place order' : 'Yes, pay now', cancelLabel: 'Not yet' })) return
     setSaving(true)
     try {
       let activeUser = user
@@ -337,13 +367,14 @@ export default function CheckoutPage() {
           throw cause
         }
         setUser(activeUser)
-        await sendFirebaseVerificationEmail(activeUser, `${window.location.origin}/checkout?emailVerified=1`)
         setVerificationPending(true)
+        await sendVerification(activeUser)
         setVerificationMessage('We sent a verification link to ' + email + '. Open it in this browser; checkout will continue automatically after verification.')
         return
       }
       if (!activeUser.emailVerified) {
         setVerificationPending(true)
+        setVerifyDialog('waiting')
         setVerificationMessage('Please verify ' + activeUser.email + ' using the link we sent. This page will continue automatically.')
         return
       }
@@ -398,7 +429,7 @@ export default function CheckoutPage() {
   const pendingPanel = pendingOrderId && user ? <div className="checkout-pending">
     <p className="detail-note">You have an online order that is saved but not paid. It keeps those items reserved until you pay or cancel. To order something different or switch to cash on delivery, cancel it first.</p>
     <button type="button" className="button-dark" onClick={() => void resumePayment()} disabled={resuming || cancellingPending || authLoading}>{resuming ? 'Please wait…' : 'Resume payment'}</button>
-    <button type="button" className="verification-send" onClick={() => void cancelPendingOrder()} disabled={resuming || cancellingPending}>{cancellingPending ? 'Cancelling…' : 'Cancel my unpaid order'}</button>
+    <button type="button" className="verification-send" onClick={async () => { if (await confirmAction({ title: 'Cancel your unpaid order?', text: 'Your bag stays as it is.', confirmLabel: 'Cancel order', cancelLabel: 'Keep order' })) void cancelPendingOrder() }} disabled={resuming || cancellingPending}>{cancellingPending ? 'Cancelling…' : 'Cancel my unpaid order'}</button>
   </div> : null
 
   if (!hydrated) return <><CheckoutHeader /><main className="store-page narrow-page checkout-page"><FormSkeleton label="Loading your bag" /></main></>
@@ -421,10 +452,11 @@ export default function CheckoutPage() {
         {pendingPanel}
         {notice && <p className="checkout-auth-prompt" role="status">{notice}</p>}
         {error && <p className="checkout-error" role="alert">{error}</p>}
-        <button className="button-dark full-width checkout-submit" type="submit" disabled={saving || verificationPending || pinStatus === 'checking' || pinStatus === 'invalid'}>{saving ? 'Please wait…' : verificationPending ? 'Waiting for email verification…' : !user ? `Verify email & continue · ${formatPrice(subtotal + shipping)}` : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
+        <button className="button-dark full-width checkout-submit" type="submit" disabled={saving || pinStatus === 'checking' || pinStatus === 'invalid'}>{saving ? 'Please wait…' : verificationPending ? 'Check email verification' : !user ? `Verify email & continue · ${formatPrice(subtotal + shipping)}` : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
         <p className="checkout-note">See our <Link href="/shipping">shipping and returns</Link> information.</p>
       </form>
       <aside className="cart-order-summary"><h2>Order summary</h2><div className="checkout-order-lines">{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{selectedGift && <div><span>Complimentary gift · {selectedGift.name}</span><span>FREE</span></div>}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p className="checkout-order-summary-note">Secure order placement · All prices in INR (₹).</p></aside>
     </div>}
+    {verifyDialog && <VerifyEmailDialog state={verifyDialog} email={user?.email ?? form.email} resending={resending} onResend={() => void resendVerification()} onClose={() => setVerifyDialog(null)} />}
   </main></>
 }

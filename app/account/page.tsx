@@ -8,7 +8,8 @@ import SignupPage from './signup/page'
 import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { safeNextPath } from '@/lib/safe-redirect'
 import { formatPrice } from '@/lib/store-products'
-import ConfirmDialog from '@/components/confirm-dialog'
+import { confirmAction } from '@/lib/confirm'
+import StatusRing from '@/components/status-ring'
 import { whatsappConfirmUrl } from '@/lib/whatsapp'
 import EmptyState from '@/components/empty-state'
 import { LinesSkeleton } from '@/components/skeleton'
@@ -123,13 +124,14 @@ export default function AccountPage() {
   }
 
   async function signOut() {
+    if (!await confirmAction({ title: 'Sign out?', text: 'Are you sure you want to sign out?', confirmLabel: 'Sign out', cancelLabel: 'Stay signed in' })) return
     await (await getFirebaseAuth()).signOut()
     try { window.sessionStorage.clear() } catch { /* storage may be disabled */ }
     setUser(null)
   }
 
   if (!ready) {
-    return <><StoreHeader /><main className="store-page account-page"><p role="status">Checking your sign-in…</p></main></>
+    return <><StoreHeader /><main className="store-page account-page"><div className="page-loader"><StatusRing label="Checking your sign-in" /></div></main></>
   }
 
   if (waiting) {
@@ -149,7 +151,6 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
   const [orders, setOrders] = useState<Order[]>([])
   const [cancellingOrder, setCancellingOrder] = useState('')
   const [orderTab, setOrderTab] = useState('waiting')
-  const [confirmCancel, setConfirmCancel] = useState<Order | null>(null)
   const [hasMoreOrders, setHasMoreOrders] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [form, setForm] = useState({ full_name: firebaseUser.displayName || '', phone: firebaseUser.phoneNumber || '', address: '', city: '', state: '', postal_code: '' })
@@ -234,6 +235,7 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
 
   async function cancelOrder(order: Order) {
     if (cancellingOrder) return
+    if (order.status !== 'cancelled' && !await confirmAction({ title: 'Cancel this order?', text: `${order.order_number} · ${formatPrice(Number(order.total))}. ${order.payment_status === 'paid' ? 'Your payment will be refunded to your original payment method.' : 'You have not been charged for this order.'}`, confirmLabel: 'Cancel order', cancelLabel: 'Keep order' })) return
     setCancellingOrder(order.id); setError(''); setMessage('')
     try {
       const token = await firebaseUser.getIdToken()
@@ -268,7 +270,7 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
           {order.tracking_number && <p className="account-order-note">Tracking ID · <strong>{order.tracking_number}</strong>{order.courier_partner ? ` · ${order.courier_partner}` : ''}</p>}
           <div className="account-order-items">{(order.order_items||[]).map((item,i)=><p key={i}>{item.product_name} · {item.color} / {item.size} × {item.quantity}</p>)}</div>
           {(order.status_history||[]).length>0 && <ol className="account-order-timeline">{order.status_history.map((event)=><li key={event.id}><span>{orderStatusLabels[event.new_status]||event.new_status}</span><time>{new Date(event.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</time>{event.note&&<small>{event.note}</small>}</li>)}</ol>}
-          {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>setConfirmCancel(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
+          {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
           {order.status === 'cancelled' && ['paid','refund_pending'].includes(order.payment_status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Checking…' : 'Check refund status'}</button>}
         </article>
 
@@ -298,6 +300,5 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
         {!loading && hasMoreOrders && <button className="verification-back" type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore ? 'Loading…' : 'Show older orders'}</button>}
       </section>
     </div>
-    {confirmCancel && <ConfirmDialog title="Cancel this order?" text={`${confirmCancel.order_number} · ${formatPrice(Number(confirmCancel.total))}. ${confirmCancel.payment_status === 'paid' ? 'Your payment will be refunded to your original payment method.' : 'You have not been charged for this order.'}`} cancelLabel="Keep order" confirmLabel="Cancel order" onClose={() => setConfirmCancel(null)} onConfirm={() => { const order = confirmCancel; setConfirmCancel(null); void cancelOrder(order) }} />}
   </main></>
 }

@@ -1,3 +1,4 @@
+import { preconnect } from 'react-dom'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -6,5 +7,6 @@ export const metadata: Metadata = {
 }
 
 export default function PrivateLayout({ children }: { children: React.ReactNode }) {
+  preconnect('https://www.gstatic.com') // the sign-in library loads from here
   return children
 }
