@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Heart } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { confirmAction } from '@/lib/confirm'
@@ -11,6 +11,13 @@ export default function WishlistButton({ productId, className = '', showLabel = 
   const { ids, ready, signedIn, setSaved } = useWishlist()
   const [message, setMessage] = useState('')
   const saved = ids.includes(productId)
+
+  // The error note sits over the product name, so it does not stay there.
+  useEffect(() => {
+    if (!message) return
+    const timer = window.setTimeout(() => setMessage(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [message])
 
   async function toggle() {
     if (!signedIn) { router.push(`/account/signin?next=${encodeURIComponent(window.location.pathname)}`); return }

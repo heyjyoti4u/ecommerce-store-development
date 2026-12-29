@@ -14,6 +14,8 @@ create index if not exists wishlist_items_user_created_idx
 alter table public.wishlist_items enable row level security;
 revoke all on public.wishlist_items from anon, authenticated;
 grant select, insert, delete on public.wishlist_items to authenticated;
+-- The store's server reads and writes the wishlist with this role.
+grant all on public.wishlist_items to service_role;
 
 drop policy if exists "Customers can read own wishlist" on public.wishlist_items;
 create policy "Customers can read own wishlist"
