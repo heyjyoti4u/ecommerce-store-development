@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import StoreHeader from '@/components/store-header'
+import { whatsappConfirmUrl } from '@/lib/whatsapp'
 import { formatPrice } from '@/lib/store-products'
 
 export default async function OrderConfirmationPage({ searchParams }: { searchParams: Promise<{ order?: string; total?: string; paid?: string; cod?: string }> }) {
@@ -17,7 +18,7 @@ export default async function OrderConfirmationPage({ searchParams }: { searchPa
     <h1>{paid === '1' ? 'Your order is confirmed.' : 'Your order is in.'}</h1>
     <p>We’ve received your order{order ? ` ${order}` : ''}. Our team will contact you shortly to confirm delivery details.</p>
     {total && Number.isFinite(Number(total)) && <p className="confirmation-total">Order total · {formatPrice(Number(total))} · {paid === '1' ? 'Paid online' : 'Cash on delivery'}</p>}
-    {cod === '1' && order && <section className="detail-offers"><h2>Confirm your COD order on WhatsApp</h2><p>Send us a WhatsApp message to confirm that you want this order delivered. Our team will verify it before processing.</p><a className="button-dark" href={'https://wa.me/918144850416?text='+encodeURIComponent('Hello ORO, I confirm my Cash on Delivery order '+order+'. Please proceed with delivery.')} target="_blank" rel="noreferrer">Confirm order on WhatsApp</a></section>}
+    <section className="detail-offers"><h2>Confirm your order on WhatsApp</h2><p>Send us a WhatsApp message to confirm that you want this order delivered. Our team will verify it before processing.</p><a className="button-dark" href={whatsappConfirmUrl(order, cod === '1')} target="_blank" rel="noreferrer">Confirm order on WhatsApp</a></section>
     <Link href="/account" className="button-dark">View your order</Link>
   </main></>
 }

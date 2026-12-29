@@ -8,12 +8,14 @@ import SignupPage from './signup/page'
 import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { safeNextPath } from '@/lib/safe-redirect'
 import { formatPrice } from '@/lib/store-products'
+import ConfirmDialog from '@/components/confirm-dialog'
+import { whatsappConfirmUrl } from '@/lib/whatsapp'
 import EmptyState from '@/components/empty-state'
 import { LinesSkeleton } from '@/components/skeleton'
 
 type Profile = { full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
 type OrderEvent = { id: number; new_status: string; note: string | null; created_at: string }
-type Order = { id: string; order_number: string; total: number; status: string; payment_status: string; tracking_number: string | null; courier_partner: string | null; created_at: string; order_items: { product_name: string; size: string; color: string; quantity: number }[]; status_history: OrderEvent[] }
+type Order = { id: string; order_number: string; total: number; status: string; payment_status: string; payment_method: string; cod_whatsapp_status: string; tracking_number: string | null; courier_partner: string | null; created_at: string; order_items: { product_name: string; size: string; color: string; quantity: number }[]; status_history: OrderEvent[] }
 
 const stages = ['confirmed', 'processing', 'shipped', 'delivered']
 const orderStatusLabels: Record<string, string> = {
@@ -146,6 +148,7 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
   const [profile, setProfile] = useState<Profile | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [cancellingOrder, setCancellingOrder] = useState('')
+  const [confirmCancel, setConfirmCancel] = useState<Order | null>(null)
   const [hasMoreOrders, setHasMoreOrders] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [form, setForm] = useState({ full_name: firebaseUser.displayName || '', phone: firebaseUser.phoneNumber || '', address: '', city: '', state: '', postal_code: '' })
@@ -229,8 +232,7 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
   }
 
   async function cancelOrder(order: Order) {
-    const refunding = order.status === 'cancelled'
-    if (cancellingOrder || (!refunding && !window.confirm(`Cancel order ${order.order_number}? If it has been paid, the refund goes back to your original payment method.`))) return
+    if (cancellingOrder) return
     setCancellingOrder(order.id); setError(''); setMessage('')
     try {
       const token = await firebaseUser.getIdToken()
@@ -270,14 +272,18 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
           <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
           <span className="account-order-status">{orderStatusLabels[order.status] || order.status} · Payment: {paymentLabels[order.payment_status] || order.payment_status}</span>
           {order.status !== 'cancelled' && order.status !== 'pending_payment' && <div className="account-tracking"><div className="account-tracking-rail"><span style={{width:`${Math.max(0,stages.indexOf(order.status))*100/3}%`}}/></div><ol className="account-tracking-steps">{['Order confirmed','Processing','Shipped','Delivered'].map((label:string,i:number)=><li key={label} className={stages.indexOf(order.status)>=i?'complete':''}><span className="account-tracking-dot"/><span>{label}</span></li>)}</ol></div>}
+          {['confirmed','processing'].includes(order.status) && (order.cod_whatsapp_status === 'confirmed'
+            ? <p className="order-approved">✓ Order approved</p>
+            : <div className="order-wa"><p>Not approved yet. Send us a WhatsApp message to confirm this order.</p><a className="button-dark" href={whatsappConfirmUrl(order.order_number, order.payment_method === 'cod')} target="_blank" rel="noreferrer">Confirm order on WhatsApp</a></div>)}
           {order.tracking_number && <p className="account-order-note">Tracking ID · <strong>{order.tracking_number}</strong>{order.courier_partner ? ` · ${order.courier_partner}` : ''}</p>}
           <div className="account-order-items">{(order.order_items||[]).map((item,i)=><p key={i}>{item.product_name} · {item.color} / {item.size} × {item.quantity}</p>)}</div>
           {(order.status_history||[]).length>0 && <ol className="account-order-timeline">{order.status_history.map((event)=><li key={event.id}><span>{orderStatusLabels[event.new_status]||event.new_status}</span><time>{new Date(event.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</time>{event.note&&<small>{event.note}</small>}</li>)}</ol>}
-          {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
+          {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>setConfirmCancel(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
           {order.status === 'cancelled' && ['paid','refund_pending'].includes(order.payment_status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Checking…' : 'Check refund status'}</button>}
         </article>)}</div>}
         {!loading && hasMoreOrders && <button className="verification-back" type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore ? 'Loading…' : 'Show older orders'}</button>}
       </section>
     </div>
+    {confirmCancel && <ConfirmDialog title="Cancel this order?" text={`${confirmCancel.order_number} · ${formatPrice(Number(confirmCancel.total))}. ${confirmCancel.payment_status === 'paid' ? 'Your payment will be refunded to your original payment method.' : 'You have not been charged for this order.'}`} cancelLabel="Keep order" confirmLabel="Cancel order" onClose={() => setConfirmCancel(null)} onConfirm={() => { const order = confirmCancel; setConfirmCancel(null); void cancelOrder(order) }} />}
   </main></>
 }

@@ -176,7 +176,7 @@ export const GET = api('account.read', { limit: 120, windowSeconds: 60 }, async 
     const profile = await getOrCreateProfile(database, user)
     const { data: orderRows, error: orderError } = await database
       .from('orders')
-      .select('id,order_number,total,status,payment_status,payment_method,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)')
+      .select('id,order_number,total,status,payment_status,payment_method,cod_whatsapp_status,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)')
       .eq('customer_id', profile.id)
       .order('created_at', { ascending: false })
       .order('id')
