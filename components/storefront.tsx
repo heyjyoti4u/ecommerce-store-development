@@ -1,5 +1,6 @@
 'use client'
 
+import Glide from '@/components/motion/glide'
 import Link from 'next/link'
 import { useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, ArrowUpRight, Check, Heart, Sparkles, Truck } from 'lucide-react'
@@ -68,9 +69,9 @@ export default function Storefront({ products }: { products: Product[] }) {
           <div><span className="section-kicker">A wardrobe, thoughtfully edited</span><h2 className="section-title">Meet your new regulars.</h2><p className="section-intro">A few good things to wear, carry, and keep close. Made for your real life, not just your saved folder.</p></div>
           <a className="text-link" href="#story">A note on the details <ArrowUpRight size={13} /></a>
         </div>
-        <div className="category-row" role="group" aria-label="Filter by category">
+        <Glide className="category-row" label="Filter by category" active={category}>
           {categories.map((item) => <button key={item} type="button" className={`category-chip ${category === item ? 'is-active' : ''}`} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
-        </div>
+        </Glide>
         <div className="product-grid">
           {visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>

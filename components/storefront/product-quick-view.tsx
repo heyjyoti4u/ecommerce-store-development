@@ -1,5 +1,6 @@
 'use client'
 
+import AddToBagButton from '@/components/motion/add-to-bag-button'
 import { useEffect, useRef, useState } from 'react'
 import { X, ShoppingBag } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
@@ -54,9 +55,9 @@ export default function ProductQuickView({ product, onClose }: { product: Produc
         </div>}
 
         {variantStock === 0 && <p className="detail-note" role="status">This variant is currently out of stock.</p>}
-        <button className="button-dark full-width detail-add" type="button" disabled={!canAddToBag} onClick={() => { add(product, size, color); onClose(); openDrawer() }}>
+        <AddToBagButton className="button-dark full-width detail-add" disabled={!canAddToBag} onAdd={() => add(product, size, color)} onDone={() => { onClose(); openDrawer() }}>
           <ShoppingBag size={15} /> Add to bag
-        </button>
+        </AddToBagButton>
         <p className="detail-note">Complimentary shipping at ₹699+ · Cash on delivery available</p>
       </div>
     </section>

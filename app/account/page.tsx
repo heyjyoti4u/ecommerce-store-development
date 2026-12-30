@@ -11,6 +11,7 @@ import { formatPrice } from '@/lib/store-products'
 import { confirmAction } from '@/lib/confirm'
 import StatusRing from '@/components/status-ring'
 import { whatsappConfirmUrl } from '@/lib/whatsapp'
+import Glide from '@/components/motion/glide'
 import EmptyState from '@/components/empty-state'
 import { LinesSkeleton } from '@/components/skeleton'
 
@@ -300,8 +301,8 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
       </section>
       <section className="account-orders"><div className="account-orders-heading"><Package size={20}/><h2>Order history</h2></div>
         {loading ? <LinesSkeleton label="Loading your orders" /> : !orders.length ? <EmptyState icon={<Package size={22} />} title="No orders yet" text="Your orders and their tracking will appear here." action={{ label: 'Start shopping', href: '/products' }} /> : <>
-          <div className="order-tabs">{orderTabs.map((tab) => <button type="button" key={tab.key} aria-pressed={tab === activeTab} onClick={() => setOrderTab(tab.key)}>{tab.label} <span>{tab.list.length}</span></button>)}</div>
-          {activeTab.list.length ? activeTab.list.map(renderOrder) : <p className="account-order-empty">{activeTab.empty}</p>}
+          <Glide className="order-tabs" active={activeTab.key}>{orderTabs.map((tab) => <button type="button" key={tab.key} aria-pressed={tab === activeTab} onClick={() => setOrderTab(tab.key)}>{tab.label} <span>{tab.list.length}</span></button>)}</Glide>
+          <div className="handoff" key={activeTab.key}>{activeTab.list.length ? activeTab.list.map(renderOrder) : <p className="account-order-empty">{activeTab.empty}</p>}</div>
         </>}
         {!loading && hasMoreOrders && <button className="verification-back" type="button" disabled={loadingMore} onClick={()=>void loadMore()}>{loadingMore ? 'Loading…' : 'Show older orders'}</button>}
       </section>

@@ -3,6 +3,7 @@ import './globals.css'
 import { CartProvider } from '@/components/storefront/cart-store'
 import { WishlistProvider } from '@/components/storefront/wishlist-store'
 import { siteUrl } from '@/lib/site'
+import Magnetic from '@/components/motion/magnetic'
 import SiteFooter from '@/components/site-footer'
 
 export const metadata: Metadata = {
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en-IN" className="bg-background">
       <body className="antialiased">
-        <CartProvider><WishlistProvider>{children}<SiteFooter /></WishlistProvider></CartProvider>
+        <CartProvider><WishlistProvider>{children}<SiteFooter /><Magnetic /></WishlistProvider></CartProvider>
       </body>
     </html>
   )

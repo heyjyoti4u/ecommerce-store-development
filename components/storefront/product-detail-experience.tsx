@@ -1,5 +1,6 @@
 'use client'
 
+import AddToBagButton from '@/components/motion/add-to-bag-button'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { Truck, RotateCcw, ShieldCheck, Gift } from 'lucide-react'
@@ -72,7 +73,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
 
         {variantStock === 0 && <p className="detail-note" role="status">This variant is currently out of stock.</p>}
         <div className="pdp-actions">
-          <button className="button-dark detail-add" type="button" disabled={!canAddToBag} onClick={() => { add(product, size, color); openDrawer() }}>Add to bag</button>
+          <AddToBagButton className="button-dark detail-add" disabled={!canAddToBag} onAdd={() => add(product, size, color)} onDone={openDrawer}>Add to bag</AddToBagButton>
           <WishlistButton productId={product.id} className="pdp-heart" />
         </div>
         <ul className="pdp-assurances">

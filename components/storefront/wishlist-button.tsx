@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Heart } from 'lucide-react'
+import LiquidHeart from '@/components/motion/liquid-heart'
 import { useRouter } from 'next/navigation'
 import { confirmAction } from '@/lib/confirm'
 import { useWishlist } from '@/components/storefront/wishlist-store'
@@ -32,7 +32,7 @@ export default function WishlistButton({ productId, className = '', showLabel = 
 
   return <span className="wishlist-control">
     <button className={`oro-wishlist-button ${saved ? 'is-saved' : ''} ${className}`} type="button" onClick={() => void toggle()} disabled={!ready} aria-label={saved ? 'Remove from wishlist' : 'Add to wishlist'} aria-pressed={saved} title={saved ? 'Remove from wishlist' : 'Add to wishlist'}>
-      <Heart size={17} fill={saved ? 'currentColor' : 'none'} />{showLabel && <span>Wishlist</span>}
+      <LiquidHeart filled={saved} />{showLabel && <span>Wishlist</span>}
     </button>
     {message && <span className="wishlist-inline-message" role="status">{message}</span>}
   </span>

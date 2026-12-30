@@ -11,6 +11,15 @@ const saleLink = '/sale'
 const categories = ['Clothing', 'Bags', 'Accessories']
 const categoryLink = (name: string) => `${productLink}?category=${name}`
 
+/** The menu grows out of the word that opened it. */
+function setMenuOrigin(group: HTMLElement) {
+  const menu = group.querySelector<HTMLElement>('.oro-mega-menu')
+  const trigger = group.querySelector<HTMLElement>('.oro-nav-trigger')
+  if (!menu || !trigger) return
+  const box = trigger.getBoundingClientRect()
+  menu.style.setProperty('--origin-x', `${box.left + box.width / 2 - menu.getBoundingClientRect().left}px`)
+}
+
 export default function StoreHeader() {
   const { count, openDrawer } = useCart()
   const [open, setOpen] = useState(false)
@@ -43,7 +52,7 @@ export default function StoreHeader() {
         <Link className="brand serif" href="/" aria-label="ORO home">ORO</Link>
 
         <nav className="header-nav multi-nav oro-desktop-nav" aria-label="Main navigation">
-          <div className="nav-group oro-nav-group" onPointerEnter={() => setMenuUsed(true)} onFocus={() => setMenuUsed(true)}>
+          <div className="nav-group oro-nav-group" onPointerEnter={(event) => { setMenuUsed(true); setMenuOrigin(event.currentTarget) }} onFocus={() => setMenuUsed(true)}>
             <Link href={productLink} prefetch className="oro-nav-trigger">Shop <span>⌄</span></Link>
 
             <div className="oro-mega-menu">

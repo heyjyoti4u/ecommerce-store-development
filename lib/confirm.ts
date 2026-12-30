@@ -25,6 +25,12 @@ export function confirmAction({ title, text, confirmLabel, cancelLabel = 'Cancel
     dialog.onkeydown = (event) => event.stopPropagation()
     dialog.onmousedown = (event) => event.stopPropagation()
     dialog.onclose = () => { dialog.remove(); resolve(dialog.returnValue === 'yes') }
+    // The popup grows from the direction of whatever was pressed.
+    const from = (document.activeElement as HTMLElement | null)?.getBoundingClientRect()
+    if (from?.width) {
+      dialog.style.setProperty('--from-x', `${(from.left + from.width / 2 - window.innerWidth / 2) * 0.35}px`)
+      dialog.style.setProperty('--from-y', `${(from.top + from.height / 2 - window.innerHeight / 2) * 0.35}px`)
+    }
     document.body.appendChild(dialog)
     dialog.showModal()
     keep.focus()
