@@ -2201,8 +2201,9 @@ body { background:#fff; color:#111; }
 @media (max-width:620px) { .product-badge.bestseller-badge { top:38px; left:10px; right:auto; } }
 .catalog-more { display:flex; margin:32px auto 0; }
 
-/* Keeps the page from shifting sideways when a scrollbar appears. */
-html { scrollbar-gutter: stable; }
+/* No visible scrollbars: scrolling still works, and nothing shifts when one would appear. */
+* { scrollbar-width:none; }
+*::-webkit-scrollbar { display:none; }
 
 /* Page transitions. Opacity only: a transform would unstick fixed headers and drawers. */
 .page-transition { animation: page-in .28s ease-out; }
