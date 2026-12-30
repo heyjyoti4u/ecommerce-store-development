@@ -87,7 +87,15 @@ async function getOrCreateProfile(
     .maybeSingle()
 
   if (linkedError) throw linkedError
-  if (linkedProfile) return linkedProfile
+  if (linkedProfile?.user_id) return linkedProfile
+  if (linkedProfile) {
+    // Older rows were linked without an internal identity, which wishlist and orders need.
+    if (!user.email || !user.email_verified) return linkedProfile
+    const userId = await getOrCreateSupabaseAuthUser(database, user.email.toLowerCase(), linkedProfile.full_name)
+    const { error: repairError } = await database.from('customer_profiles').update({ user_id: userId }).eq('id', linkedProfile.id)
+    if (repairError) throw repairError
+    return { ...linkedProfile, user_id: userId }
+  }
 
   let existingProfile: { id: string; user_id: string | null; firebase_uid: string | null } | null = null
 

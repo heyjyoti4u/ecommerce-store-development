@@ -11,6 +11,12 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 }
 
+// The database code (for example 42501) says what is wrong without exposing any data.
+function failed(message: string, cause: unknown) {
+  const code = (cause as { code?: unknown } | null)?.code
+  return json({ error: typeof code === 'string' && code ? `${message} (${code})` : message }, 500)
+}
+
 async function getCustomer(request: Request) {
   const authorization = request.headers.get('authorization')
   if (!authorization?.startsWith('Bearer ')) return { error: json({ error: 'Sign in to use your wishlist.' }, 401) }
@@ -36,7 +42,7 @@ export const GET = api('wishlist.read', { limit: 120, windowSeconds: 60 }, async
     .eq('user_id', customer.userId).order('created_at', { ascending: false })
   if (error) {
     log.error('wishlist.load_failed', error)
-    return json({ error: 'Your wishlist could not be loaded. Please try again.' }, 500)
+    return failed('Your wishlist could not be loaded.', error)
   }
   return json({ productIds: (data ?? []).map((row) => row.product_id) })
 })
@@ -58,7 +64,7 @@ export const POST = api('wishlist.add', { limit: 60, windowSeconds: 60 }, async 
     return json({ saved: true })
   } catch (cause) {
     log.error('wishlist.save_failed', cause)
-    return json({ error: 'We could not save this item. Please try again.' }, 500)
+    return failed('We could not save this item.', cause)
   }
 })
 
@@ -75,6 +81,6 @@ export const DELETE = api('wishlist.remove', { limit: 60, windowSeconds: 60 }, a
     return json({ saved: false })
   } catch (cause) {
     log.error('wishlist.remove_failed', cause)
-    return json({ error: 'We could not remove this item. Please try again.' }, 500)
+    return failed('We could not remove this item.', cause)
   }
 })
