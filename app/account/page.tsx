@@ -17,7 +17,7 @@ import { LinesSkeleton } from '@/components/skeleton'
 
 type Profile = { full_name: string; phone: string; address: string; city: string; state: string; postal_code: string; avatar_url: string | null }
 type OrderEvent = { id: number; new_status: string; note: string | null; created_at: string }
-type Order = { id: string; order_number: string; total: number; status: string; payment_status: string; payment_method: string; cod_whatsapp_status: string; tracking_number: string | null; courier_partner: string | null; created_at: string; order_items: { product_name: string; size: string; color: string; quantity: number }[]; status_history: OrderEvent[] }
+type Order = { id: string; order_number: string; total: number; status: string; payment_status: string; payment_method: string; cod_whatsapp_status: string; tracking_number: string | null; courier_partner: string | null; created_at: string; order_items: { product_name: string; size: string; color: string; quantity: number; image?: string | null }[]; status_history: OrderEvent[] }
 
 const stages = ['confirmed', 'processing', 'shipped', 'delivered']
 const orderStatusLabels: Record<string, string> = {
@@ -271,11 +271,15 @@ function AccountDashboard({ firebaseUser, onSignOut }: { firebaseUser: any; onSi
   const activeTab = orderTabs.find((tab) => tab.key === orderTab) ?? orderTabs[0]
   const renderOrder = (order: Order) => <article className="account-order" key={order.id}>
           <div className="account-order-top"><div><strong>{order.order_number}</strong><span>Ordered on {new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</span></div><strong>{formatPrice(Number(order.total))}</strong></div>
-          <span className="account-order-status">{orderStatusLabels[order.status] || order.status} · Payment: {paymentLabels[order.payment_status] || order.payment_status}</span>
+          <div className="status-badges">
+            <span className={`status-badge tone-${order.status === 'cancelled' ? 'bad' : order.status === 'delivered' ? 'good' : order.status === 'pending_payment' ? 'wait' : 'info'}`}>{orderStatusLabels[order.status] || order.status}</span>
+            <span className={`status-badge tone-${order.payment_status === 'paid' ? 'good' : order.payment_status === 'failed' ? 'bad' : 'wait'}`}>Payment: {paymentLabels[order.payment_status] || order.payment_status}</span>
+            {order.status !== 'cancelled' && <span className={`status-badge tone-${isApproved(order) ? 'good' : 'wait'}`}>{isApproved(order) ? 'Approved' : 'Approval pending'}</span>}
+          </div>
           {order.status !== 'cancelled' && order.status !== 'pending_payment' && <div className="account-tracking"><div className="account-tracking-rail"><span style={{width:`${Math.max(0,stages.indexOf(order.status))*100/3}%`}}/></div><ol className="account-tracking-steps">{['Order confirmed','Processing','Shipped','Delivered'].map((label:string,i:number)=><li key={label} className={stages.indexOf(order.status)>=i?'complete':''}><span className="account-tracking-dot"/><span>{label}</span></li>)}</ol></div>}
           {['confirmed','processing'].includes(order.status) && !isApproved(order) && <div className="order-wa"><p>Send us a WhatsApp message to confirm this order.</p><a className="button-dark" href={whatsappConfirmUrl(order.order_number, order.payment_method === 'cod')} target="_blank" rel="noreferrer">Confirm order on WhatsApp</a></div>}
           {order.tracking_number && <p className="account-order-note">Tracking ID · <strong>{order.tracking_number}</strong>{order.courier_partner ? ` · ${order.courier_partner}` : ''}</p>}
-          <div className="account-order-items">{(order.order_items||[]).map((item,i)=><p key={i}>{item.product_name} · {item.color} / {item.size} × {item.quantity}</p>)}</div>
+          <div className="account-order-items">{(order.order_items||[]).map((item,i)=><div className="order-line" key={i}>{item.image ? <img src={item.image} alt="" loading="lazy" /> : <span className="order-line-blank" />}<p><strong>{item.product_name}</strong><span>{[item.color, item.size].filter(Boolean).join(' · ')} × {item.quantity}</span></p></div>)}</div>
           {(order.status_history||[]).length>0 && <ol className="account-order-timeline">{order.status_history.map((event)=><li key={event.id}><span>{orderStatusLabels[event.new_status]||event.new_status}</span><time>{new Date(event.created_at).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})}</time>{event.note&&<small>{event.note}</small>}</li>)}</ol>}
           {['pending_payment','confirmed','processing'].includes(order.status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Cancelling…' : 'Cancel order'}</button>}
           {order.status === 'cancelled' && ['paid','refund_pending'].includes(order.payment_status) && <button className="verification-back" type="button" disabled={Boolean(cancellingOrder)} onClick={()=>void cancelOrder(order)}>{cancellingOrder === order.id ? 'Checking…' : 'Check refund status'}</button>}

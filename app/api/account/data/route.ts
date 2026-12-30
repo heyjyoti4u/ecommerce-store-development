@@ -1,3 +1,4 @@
+import { optimizedImage } from '@/lib/images'
 import { NextResponse } from 'next/server'
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { getSupabaseServiceClient } from '@/lib/razorpay-server'
@@ -184,7 +185,7 @@ export const GET = api('account.read', { limit: 120, windowSeconds: 60 }, async 
     const profile = await getOrCreateProfile(database, user)
     const { data: orderRows, error: orderError } = await database
       .from('orders')
-      .select('id,order_number,total,status,payment_status,payment_method,cod_whatsapp_status,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_name,unit_price,size,color,quantity,line_total)')
+      .select('id,order_number,total,status,payment_status,payment_method,cod_whatsapp_status,tracking_number,courier_partner,cod_confirmed_at,created_at,order_items(product_id,product_name,unit_price,size,color,quantity,line_total)')
       .eq('customer_id', profile.id)
       .order('created_at', { ascending: false })
       .order('id')
@@ -211,8 +212,23 @@ export const GET = api('account.read', { limit: 120, windowSeconds: 60 }, async 
       historyByOrder.set(event.order_id, [...(historyByOrder.get(event.order_id) ?? []), event])
     }
 
-    const orders = page.map((order: { id: string }) => ({
+    // Photos for the order lines. A missing one only hides the thumbnail.
+    type Line = { product_id: string | null; color: string }
+    const productIds = [...new Set(page.flatMap((order: { order_items?: Line[] }) => (order.order_items ?? []).map((item) => item.product_id)).filter(Boolean))]
+    const { data: productRows } = productIds.length
+      ? await database.from('products').select('id,image,variant_images').in('id', productIds)
+      : { data: [] }
+    const photos = new Map((productRows ?? []).map((row: { id: string; image: string; variant_images: Record<string, unknown> | null }) => [row.id, row]))
+    const photoFor = (item: Line) => {
+      const row = photos.get(item.product_id ?? '')
+      const variant = row?.variant_images?.[item.color]
+      const first = Array.isArray(variant) ? variant[0] : undefined
+      return optimizedImage(typeof first === 'string' ? first : row?.image ?? '') || null
+    }
+
+    const orders = page.map((order: { id: string; order_items?: Line[] }) => ({
       ...order,
+      order_items: (order.order_items ?? []).map((item) => ({ ...item, image: photoFor(item) })),
       status_history: historyByOrder.get(order.id) ?? [],
     }))
 

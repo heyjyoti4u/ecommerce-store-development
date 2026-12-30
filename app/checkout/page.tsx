@@ -6,7 +6,7 @@ import { ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import CheckoutHeader from '@/components/checkout-header'
 import { useCart } from '@/components/storefront/cart-store'
-import { formatPrice } from '@/lib/store-products'
+import { formatPrice, getProductImages } from '@/lib/store-products'
 import { getFirebaseAuth, getFirebaseEmailErrorMessage, sendFirebaseVerificationEmail } from '@/lib/firebase/client'
 import { shippingFor } from '@/lib/promotions'
 import ExistingAccountDialog from '@/components/existing-account-dialog'
@@ -482,7 +482,7 @@ export default function CheckoutPage() {
         <button className="button-dark full-width checkout-submit progress-button" type="submit" aria-busy={saving} disabled={saving || pinStatus === 'checking' || pinStatus === 'invalid'}>{saving ? 'Please wait…' : verificationPending ? 'Check email verification' : !user ? `Verify email & continue · ${formatPrice(subtotal + shipping)}` : `Place order · ${formatPrice(subtotal + shipping)}`}</button>
         <p className="checkout-note">See our <Link href="/shipping">shipping and returns</Link> information.</p>
       </form>
-      <aside className="cart-order-summary"><h2>Order summary</h2><div className="checkout-order-lines">{items.map((item) => <div key={`${item.product.id}-${item.size}-${item.color}`}><span>{item.product.name} × {item.quantity}</span><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{selectedGift && <div><span>Complimentary gift · {selectedGift.name}</span><span>FREE</span></div>}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p className="checkout-order-summary-note">Secure order placement · All prices in INR (₹).</p></aside>
+      <aside className="cart-order-summary"><h2>Order summary</h2><div className="checkout-order-lines">{items.map((item) => <div className="order-line" key={`${item.product.id}-${item.size}-${item.color}`}><img src={getProductImages(item.product, item.color)[0] ?? item.product.image} alt="" /><p><strong>{item.product.name}</strong><span>{[item.color, item.size].filter(Boolean).join(' · ')} × {item.quantity}</span></p><span>{formatPrice(item.product.price * item.quantity)}</span></div>)}</div>{selectedGift && <div className="order-line"><img src={selectedGift.image} alt="" /><p><strong>{selectedGift.name}</strong><span>Complimentary gift</span></p><span>FREE</span></div>}<div><span>Shipping</span><span>{shipping ? formatPrice(shipping) : 'Complimentary'}</span></div><div className="cart-grand-total"><strong>Total</strong><strong>{formatPrice(subtotal + shipping)}</strong></div><p className="checkout-order-summary-note">Secure order placement · All prices in INR (₹).</p></aside>
     </div>}
     {existingEmail && <ExistingAccountDialog email={existingEmail} onClose={() => setExistingEmail('')} />}
     {verifyDialog && <VerifyEmailDialog state={verifyDialog} email={user?.email ?? form.email} resending={resending} onResend={() => void resendVerification()} onChangeEmail={() => void changeEmail()} onClose={() => setVerifyDialog(null)} />}

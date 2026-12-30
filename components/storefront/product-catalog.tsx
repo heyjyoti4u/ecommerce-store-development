@@ -19,6 +19,8 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
   const [sort, setSort] = useState<SortId>('featured')
   const [filters, setFilters] = useState<Filters>(noFilters)
   const [open, setOpen] = useState(false)
+  // On phones the panel covers the screen, so sections start closed.
+  const [compact, setCompact] = useState(false)
   const [shown, setShown] = useState(pageSize)
 
   const inCategory = useMemo(() => products.filter((product) => category === 'Everything' || product.category === category), [products, category])
@@ -43,8 +45,8 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
     </nav> */}
 
     <div className="catalog-toolbar">
-      <button type="button" className="filter-toggle" aria-expanded={open} aria-controls="catalog-filters" onClick={() => setOpen((value) => !value)}>
-        {open ? 'Hide filters' : 'Show filters'}{active > 0 && ` (${active})`} <SlidersHorizontal size={14} />
+      <button type="button" className="filter-toggle" aria-expanded={open} aria-controls="catalog-filters" onClick={() => { setCompact(window.matchMedia('(max-width: 860px)').matches); setOpen((value) => !value) }}>
+        <span className="wide-only">{open ? 'Hide filters' : 'Show filters'}</span><span className="narrow-only">Filter + Sort</span>{active > 0 && ` (${active})`} <SlidersHorizontal size={14} />
       </button>
       <input className="catalog-search-input" type="search" aria-label="Search collection" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" />
       <p className="catalog-result-count" aria-live="polite">{visible.length} {visible.length === 1 ? 'Result' : 'Results'}</p>
@@ -56,17 +58,20 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
     <div className={`catalog-body ${open ? 'has-filters' : ''}`}>
       {open && <aside className="catalog-filters" id="catalog-filters" aria-label="Filters">
         <div className="filter-head"><strong>Filters</strong><button type="button" onClick={() => setOpen(false)} aria-label="Close filters"><X size={18} /></button></div>
-        <fieldset><legend>Highlights</legend>
+        <details className="filter-sort narrow-only" open><summary>Sort by</summary>
+          {sortOptions.map((option) => <label className="filter-option" key={option.id}><input type="radio" name="sort" checked={sort === option.id} onChange={() => setSort(option.id)} />{option.label}</label>)}
+        </details>
+        <details open={!compact}><summary>Highlights</summary>
           {check('Best selling', filters.bestsellers, () => setFilters((current) => ({ ...current, bestsellers: !current.bestsellers })))}
           {check('On sale', filters.onSale, () => setFilters((current) => ({ ...current, onSale: !current.onSale })))}
           {check('In stock only', filters.inStock, () => setFilters((current) => ({ ...current, inStock: !current.inStock })))}
-        </fieldset>
-        <fieldset><legend>Price</legend>{priceBands.map((band) => check(band.label, filters.prices.includes(band.id), () => toggle('prices', band.id)))}</fieldset>
-        {sizes.length > 0 && <fieldset><legend>Size</legend>{sizes.map((size) => check(size, filters.sizes.includes(size), () => toggle('sizes', size)))}</fieldset>}
-        {colors.length > 0 && <fieldset><legend>Colour</legend>{colors.map((color) => check(color, filters.colors.includes(color), () => toggle('colors', color), getColorSwatch(color)))}</fieldset>}
+        </details>
+        <details open={!compact}><summary>Price</summary>{priceBands.map((band) => check(band.label, filters.prices.includes(band.id), () => toggle('prices', band.id)))}</details>
+        {sizes.length > 0 && <details open={!compact}><summary>Size</summary>{sizes.map((size) => check(size, filters.sizes.includes(size), () => toggle('sizes', size)))}</details>}
+        {colors.length > 0 && <details open={!compact}><summary>Colour</summary>{colors.map((color) => check(color, filters.colors.includes(color), () => toggle('colors', color), getColorSwatch(color)))}</details>}
         <div className="filter-actions">
           <button type="button" className="filter-clear" disabled={!active} onClick={() => setFilters(noFilters)}>Clear all</button>
-          <button type="button" className="button-dark filter-apply" onClick={() => setOpen(false)}>View {visible.length}</button>
+          <button type="button" className="button-dark filter-apply" onClick={() => setOpen(false)}>View {visible.length} {visible.length === 1 ? 'product' : 'products'}</button>
         </div>
       </aside>}
       <div className="catalog-results">
