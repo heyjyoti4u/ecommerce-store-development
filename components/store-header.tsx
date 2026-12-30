@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { Heart, Menu, ShoppingBag, UserRound, X } from 'lucide-react'
+import { Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react'
 import { useCart } from '@/components/storefront/cart-store'
 import CartDrawer from '@/components/storefront/cart-drawer'
 
@@ -25,6 +26,17 @@ export default function StoreHeader() {
   const [open, setOpen] = useState(false)
   const [shopOpen, setShopOpen] = useState(false)
   const [menuUsed, setMenuUsed] = useState(false)
+  const home = usePathname() === '/'
+  const [scrolled, setScrolled] = useState(false)
+
+  // The home page header floats clear over the hero until the page moves.
+  useEffect(() => {
+    if (!home) return
+    const update = () => setScrolled(window.scrollY > 40)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [home])
 
   useEffect(() => {
     if (!open) return
@@ -37,7 +49,7 @@ export default function StoreHeader() {
     <a className="skip-link" href="#content">Skip to content</a>
     <div className="announcement">Free shipping from ₹699 · A free gift from ₹999</div>
 
-    <header className="site-header oro-header">
+    <header className={`site-header oro-header ${home && !scrolled && !open ? 'is-clear' : ''}`}>
       <div className="header-main oro-header-main">
         <button
           className="mobile-menu"
@@ -86,6 +98,7 @@ export default function StoreHeader() {
         </nav>
 
         <div className="header-actions">
+          <a className="icon-action" href="/products?search=1" aria-label="Search"><Search size={18} /></a>
           <Link className="icon-action" href="/wishlist" aria-label="Wishlist"><Heart size={18} /></Link>
           <Link className="icon-action" href="/account" aria-label="My account">
             <UserRound size={18} />

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import ProductCard from '@/components/storefront/product-card'
 import type { Product } from '@/lib/store-products'
@@ -22,6 +22,15 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
   // On phones the panel covers the screen, so sections start closed.
   const [compact, setCompact] = useState(false)
   const [shown, setShown] = useState(pageSize)
+  const search = useRef<HTMLInputElement>(null)
+
+  // Links from the header and the home page open the shop already searching or filtered.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const price = priceBands.find((band) => band.id === params.get('price'))
+    if (price) setFilters({ ...noFilters, prices: [price.id] })
+    if (params.has('search')) search.current?.focus()
+  }, [])
 
   const inCategory = useMemo(() => products.filter((product) => category === 'Everything' || product.category === category), [products, category])
   const sizes = useMemo(() => unique(inCategory.flatMap((product) => product.sizes)), [inCategory])
@@ -48,7 +57,7 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
       <button type="button" className="filter-toggle" aria-expanded={open} aria-controls="catalog-filters" onClick={() => { setCompact(window.matchMedia('(max-width: 860px)').matches); setOpen((value) => !value) }}>
         <span className="wide-only">{open ? 'Hide filters' : 'Show filters'}</span><span className="narrow-only">Filter + Sort</span>{active > 0 && ` (${active})`} <SlidersHorizontal size={14} />
       </button>
-      <input className="catalog-search-input" type="search" aria-label="Search collection" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" />
+      <input ref={search} className="catalog-search-input" type="search" aria-label="Search collection" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" />
       <p className="catalog-result-count" aria-live="polite">{visible.length} {visible.length === 1 ? 'Result' : 'Results'}</p>
       <select className="catalog-sort" aria-label="Sort products" value={sort} onChange={(event) => setSort(event.target.value as SortId)}>
         {sortOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}

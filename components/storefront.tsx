@@ -1,17 +1,53 @@
 'use client'
 
-import Glide from '@/components/motion/glide'
 import Link from 'next/link'
-import { useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, ArrowUpRight, Check, Heart, Sparkles, Truck } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { isBestseller } from '@/lib/filters'
 import StoreHeader from '@/components/store-header'
 import ProductCard from '@/components/storefront/product-card'
-
-import { unsplash, unsplashSet } from '@/lib/images'
+import Glide from '@/components/motion/glide'
+import { banner, duo, faqs, gifts, lookbook, slides, tiles } from '@/lib/home-content'
 
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
+const priceLinks = [['Under ₹1,000', 'under-1000'], ['₹1,000 – 1,999', '1000-1999'], ['₹2,000 – 2,999', '2000-2999'], ['₹3,000 +', '3000-up']]
+
+function Hero() {
+  const [index, setIndex] = useState(0)
+  const [playing, setPlaying] = useState(true)
+
+  useEffect(() => {
+    if (!playing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = setInterval(() => setIndex((value) => (value + 1) % slides.length), 5500)
+    return () => clearInterval(timer)
+  }, [playing, index])
+
+  return <section className="hm-hero" aria-label="Featured collections">
+    {slides.map((slide, i) => <div key={slide.title} className={`hm-slide ${i === index ? 'is-on' : ''}`} aria-hidden={i !== index} inert={i !== index}>
+      <img src={slide.image} alt="" loading={i ? 'lazy' : 'eager'} />
+      <div className="hm-slide-copy">
+        {i === 0 ? <h1>{slide.title}</h1> : <h2>{slide.title}</h2>}
+        <p>{slide.line}</p>
+        <Link className="hm-link" href={slide.href}>{slide.cta}</Link>
+      </div>
+    </div>)}
+    <div className="hm-dots">
+      {slides.map((slide, i) => <button key={slide.title} type="button" aria-label={`Show ${slide.title}`} aria-pressed={i === index} onClick={() => setIndex(i)} />)}
+      <button type="button" className="hm-pause" aria-label={playing ? 'Pause slideshow' : 'Play slideshow'} onClick={() => setPlaying((value) => !value)}>{playing ? <Pause size={14} /> : <Play size={14} />}</button>
+    </div>
+  </section>
+}
+
+function Rail({ products }: { products: Product[] }) {
+  const track = useRef<HTMLDivElement>(null)
+  const move = (direction: number) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.8, behavior: 'smooth' })
+  return <section className="hm-block">
+    <div className="hm-head"><h2>New in</h2><div className="hm-arrows"><button type="button" aria-label="Previous products" onClick={() => move(-1)}><ArrowLeft size={17} /></button><button type="button" aria-label="More products" onClick={() => move(1)}><ArrowRight size={17} /></button></div></div>
+    <div className="hm-rail" ref={track}>{products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+  </section>
+}
+
 export default function Storefront({ products }: { products: Product[] }) {
   const [category, setCategory] = useState('Everything')
   const [email, setEmail] = useState('')
@@ -19,15 +55,10 @@ export default function Storefront({ products }: { products: Product[] }) {
   const [newsletterMessage, setNewsletterMessage] = useState('')
 
   // Bestsellers first; other pieces fill the row when there are fewer than four.
-  const visibleProducts = useMemo(() => products
+  const best = useMemo(() => products
     .filter((product) => category === 'Everything' || product.category === category)
     .sort((a, b) => Number(isBestseller(b)) - Number(isBestseller(a)))
     .slice(0, 4), [products, category])
-
-  function jumpToShop(nextCategory?: string) {
-    if (nextCategory) setCategory(nextCategory)
-    document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })
-  }
 
   async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -45,59 +76,66 @@ export default function Storefront({ products }: { products: Product[] }) {
   }
 
   return (
-    <main>
+    <main className="hm">
       <StoreHeader />
+      <Hero />
 
-      <section id="top" className="hero" aria-label="New season collection">
-        <img className="hero-img" src={unsplash('photo-1529139574466-a303027c1d8b', 1600)} srcSet={unsplashSet('photo-1529139574466-a303027c1d8b', [640, 960, 1600, 2400])} sizes="100vw" alt="A vibrant street-style fashion portrait in natural light" fetchPriority="high" />
-        <div className="hero-shade" />
-        <div className="hero-copy">
-          <span className="eyebrow">The everyday, a little more you</span>
-          <h1>Pieces for the in-between.</h1>
-          <p>Thoughtful clothes and little extras for wherever the day takes you. Made to wear on repeat, and love a little longer.</p>
-          <button type="button" className="button-dark" onClick={() => jumpToShop()}>Find your everyday <ArrowRight size={15} /></button>
-        </div>
-        <span className="hero-note">The new season edit</span>
+      <section className="hm-statement">
+        <h2>Clothes you can live in</h2>
+        <div><p>Good things shouldn’t wait for an occasion. We make pieces for slow mornings, nearly-late ones, and everything in between.</p><p>Easy shapes, useful details, and prices shown in rupees with nothing hidden.</p><Link className="hm-link" href="/about">About us</Link></div>
       </section>
 
-      <div className="promise-strip" aria-label="Our promises">
-        <div className="promise-item"><Sparkles size={17} /> Considered, always</div><div className="promise-item"><Heart size={17} /> Made to wear on repeat</div><div className="promise-item"><Truck size={17} /> Free shipping at ₹699+</div><div className="promise-item"><Check size={17} /> Easy 7-day returns</div>
-      </div>
+      <section className="hm-duo" aria-label="Shop by collection">
+        {duo.map((item) => <Link key={item.title} href={item.href} className="hm-cover"><img src={item.image} alt="" loading="lazy" /><span><strong>{item.title}</strong><em>Shop now</em></span></Link>)}
+      </section>
 
-      <section id="shop" className="section">
-        <div className="section-head">
-          <div><span className="section-kicker">A wardrobe, thoughtfully edited</span><h2 className="section-title">Meet your new regulars.</h2><p className="section-intro">A few good things to wear, carry, and keep close. Made for your real life, not just your saved folder.</p></div>
-          <a className="text-link" href="#story">A note on the details <ArrowUpRight size={13} /></a>
-        </div>
+      {products.length > 0 && <Rail products={products.slice(0, 10)} />}
+
+      <section className="hm-tiles" aria-label="Categories">
+        {tiles.map((tile) => <Link key={tile.title} href={tile.href} className="hm-tile"><img src={tile.image} alt="" loading="lazy" /><span>{tile.title}</span></Link>)}
+      </section>
+
+      <section id="shop" className="hm-block">
+        <div className="hm-head"><h2>Best sellers</h2><Link className="hm-link" href="/products">View all</Link></div>
         <Glide className="category-row" label="Filter by category" active={category}>
           {categories.map((item) => <button key={item} type="button" className={`category-chip ${category === item ? 'is-active' : ''}`} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
         </Glide>
-        <div className="product-grid">
-          {visibleProducts.map((product) => <ProductCard key={product.id} product={product} />)}
-        </div>
-        {visibleProducts.length === 0 && <p className="catalog-empty">New pieces are on their way. <Link className="text-link" href="/products">See the whole collection</Link></p>}
+        <div className="product-grid">{best.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+        {best.length === 0 && <p className="catalog-empty">New pieces are on their way. <Link className="hm-link" href="/products">See the whole collection</Link></p>}
       </section>
 
-      <section className="home-sale-callout" aria-label="Shop the ORO sale">
-        <div><span className="section-kicker">A good find, for less</span><h2>Marked-down pieces, no code needed.</h2><p>Shop the ORO sale and enjoy complimentary shipping once your bag reaches ₹699.</p></div>
-        <Link className="sale-callout-link" href="/sale">Explore the sale <ArrowRight size={14} /></Link>
+      <section className="hm-banner">
+        <img src={banner} alt="" loading="lazy" />
+        <div><h2>The sale is on</h2><p>Marked-down pieces. No code needed.</p><Link className="hm-link" href="/sale">Shop sale</Link></div>
       </section>
 
-      <section className="collection-feature" aria-label="The considered everyday edit">
-        <div className="collection-photo"><img src={unsplash('photo-1483985988355-763728e1935b', 1200)} srcSet={unsplashSet('photo-1483985988355-763728e1935b', [600, 900, 1200])} sizes="(max-width: 760px) 100vw, 50vw" alt="Friends walking through the city in relaxed everyday outfits" loading="lazy" /></div>
-        <div className="collection-copy"><span className="section-kicker">For the days that become stories</span><h2>Wear it your way. Then wear it again.</h2><p>Easy layers, tactile details, and just enough something. Our pieces are designed to leave room for you in the outfit.</p><button type="button" className="button-light" onClick={() => jumpToShop('Clothing')}>Shop clothing <ArrowRight size={14} /></button></div>
+      <section className="hm-prices" aria-label="Shop by price">
+        <h2>Shop by price</h2>
+        <div>{priceLinks.map(([label, id]) => <Link key={id} href={`/products?price=${id}`}>{label}</Link>)}</div>
       </section>
 
-      <section id="story" className="section">
-        <div className="section-head"><div><span className="section-kicker">The good things are in the details</span><h2 className="section-title">A little more considered.</h2></div><p className="section-intro">We think the best pieces are the ones you reach for without thinking. Here are a few reasons you’ll keep reaching.</p></div>
-        <div className="story-grid">
-          <article className="story-card"><span className="story-number">01</span><h3>Easy on purpose</h3><p>Soft, breathable fabrics and lived-in shapes. Nothing precious, everything meant to be worn.</p></article>
-          <article className="story-card"><span className="story-number">02</span><h3>Fewer, better details</h3><p>Thoughtful finishing, useful pockets, comfortable fits, and a quiet little twist where it counts.</p></article>
-          <article className="story-card"><span className="story-number">03</span><h3>Made for your actual day</h3><p>From first coffee to last call, these are the pieces that move with you and make getting dressed feel easy.</p></article>
-        </div>
+      <section className="hm-gifts">
+        <div><h2>A gift from us</h2><p>Spend ₹999 and pick one of these, free. Add it from your bag.</p><Link className="hm-link" href="/products">Start shopping</Link></div>
+        <ul>{gifts.map((gift) => <li key={gift.name}><img src={gift.image} alt="" loading="lazy" /><span>{gift.name}</span></li>)}</ul>
       </section>
 
-      <section className="editorial"><span className="eyebrow">Not just a once-in-a-while thing</span><h2>Everyday good, from the first wear.</h2><p>For the slow mornings, the nearly-late ones, and all the little things in between. That’s what we’re here for.</p><button type="button" className="button-light" onClick={() => jumpToShop()}>See what feels like you <ArrowRight size={14} /></button></section>
+      <section className="hm-block">
+        <div className="hm-head"><h2>The lookbook</h2></div>
+        <div className="hm-rail hm-looks">{lookbook.map((image) => <img key={image} src={image} alt="" loading="lazy" />)}</div>
+      </section>
+
+      <section className="hm-services" aria-label="Why shop with us">
+        <div><h3>Free shipping</h3><p>On every order of ₹699 or more.</p></div>
+        <div><h3>7-day returns</h3><p>Changed your mind? Tell us within a week.</p></div>
+        <div><h3>Pay your way</h3><p>Cash on delivery, UPI or card.</p></div>
+        <div><h3>Real people</h3><p>Orders are confirmed with you on WhatsApp.</p></div>
+      </section>
+
+      <section className="hm-faq">
+        <h2>Good to know</h2>
+        <div>{faqs.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</div>
+      </section>
+
       <section className="newsletter"><h2>Letters, not noise.</h2><p>A first look at new things and little notes from us.</p><form className="newsletter-form" onSubmit={subscribe}><input name="newsletter-email" type="email" required autoComplete="email" aria-label="Email address" placeholder="Your email address" value={email} onChange={(event) => setEmail(event.target.value)} /><button type="submit" disabled={subscribing}>{subscribing ? 'Adding…' : 'Count me in'} <ArrowRight size={13} /></button></form>{newsletterMessage && <p role="status">{newsletterMessage}</p>}</section>
     </main>
   )

@@ -25,9 +25,9 @@ export default async function ProductsPage({ searchParams }: Props) {
   const trail = [{ name: 'Home', path: '/' }, { name: 'Shop', path: '/products' }, ...(category ? [{ name: category, path: `/products?category=${category}` }] : [])]
 
   return <><StoreHeader /><JsonLd data={breadcrumbSchema(trail)} /><JsonLd data={itemListSchema(shown)} />
-    <main className="store-page">
+    <main className="store-page shop-page">
       <nav className="store-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span>/</span>{category ? <><Link href="/products">Shop</Link><span>/</span>{category}</> : 'Shop'}</nav>
-      <div className="store-page-heading"><span className="section-kicker">Thoughtfully chosen, ready for everyday</span><h1 className="section-title">{category ? categoryCopy[category].heading : 'The good things.'}</h1><p className="section-intro">{category ? categoryCopy[category].description : 'Considered clothes, useful bags and little extras. All prices shown in Indian rupees.'}</p></div>
+      <h1 className="shop-title">{category ?? 'Shop all'}</h1>
       <ProductCatalog key={category ?? 'all'} products={products} initialCategory={category} linked />
     </main></>
 }

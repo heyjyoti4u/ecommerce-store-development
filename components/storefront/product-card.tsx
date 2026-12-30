@@ -32,7 +32,6 @@ export default function ProductCard({ product, eager = false }: { product: Produ
           <img className="product-image-primary" src={images[0] ?? product.image} alt={color ? `${product.name} in ${color}` : product.name} width={880} height={1100} loading={eager ? 'eager' : 'lazy'} decoding="async" />
           {images[1] && <img className="product-image-hover" src={images[1]} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
         </Link>
-        <WishlistButton productId={product.id} className="product-wishlist" />
         <button className="product-add" type="button" onClick={() => setQuickView(true)} aria-label={`Choose options for ${product.name}`}><Plus size={17} /></button>
       </div>
       <div className="product-info">
@@ -40,6 +39,7 @@ export default function ProductCard({ product, eager = false }: { product: Produ
           <h3 className="product-name">{product.name}</h3>
           <div className="product-category">{product.category}</div>
         </Link>
+        <WishlistButton productId={product.id} className="product-wishlist" />
         <div className={`price ${salePercent > 0 ? 'price-on-sale' : ''}`}>{formatPrice(product.price)}{product.oldPrice && <span className="old-price">{formatPrice(product.oldPrice)}</span>}</div>
       </div>
       <div className="product-card-actions">
