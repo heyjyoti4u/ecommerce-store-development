@@ -2647,3 +2647,8 @@ main.store-page.shop-page { max-width:none; padding:20px 8px 64px; }
 }
 @media (prefers-reduced-motion: reduce) { .hm-slide, .hm-cover img, .hm-tile img { transition:none; } }
 @media (max-width:860px) { .catalog-toolbar .catalog-search-input { margin-left:auto; } }
+
+/* Show the whole product: nothing is cropped, and white photo backgrounds melt into the tile. */
+.product-photo { aspect-ratio:3/4; background:#f4f4f4; isolation:auto; }
+.product-card .product-photo img { object-fit:contain; mix-blend-mode:multiply; }
+.product-card .product-photo img.is-fill { object-fit:cover; }

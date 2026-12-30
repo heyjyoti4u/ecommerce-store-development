@@ -12,6 +12,13 @@ import { getColorSwatch } from '@/lib/color-swatches'
 import { isSoldOut } from '@/lib/cart'
 import { isBestseller } from '@/lib/filters'
 
+/** Photos already near the tile's shape fill it; wide or square shots stay whole. */
+function fit(image: HTMLImageElement | null) {
+  if (!image?.naturalHeight) return
+  const ratio = image.naturalWidth / image.naturalHeight
+  image.classList.toggle('is-fill', ratio > 0.68 && ratio < 0.85)
+}
+
 export default function ProductCard({ product, eager = false }: { product: Product; eager?: boolean }) {
   const [color, setColor] = useState(product.colors[0] ?? '')
   const [quickView, setQuickView] = useState(false)
@@ -29,7 +36,7 @@ export default function ProductCard({ product, eager = false }: { product: Produ
             {!soldOut && salePercent === 0 && product.badge && !isBestseller(product) && <span className="product-badge">{product.badge}</span>}
           </span>
           {isBestseller(product) && <span className="product-badge bestseller-badge">Best seller</span>}
-          <img className="product-image-primary" src={images[0] ?? product.image} alt={color ? `${product.name} in ${color}` : product.name} width={880} height={1100} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+          <img ref={fit} onLoad={(event) => fit(event.currentTarget)} className="product-image-primary" src={images[0] ?? product.image} alt={color ? `${product.name} in ${color}` : product.name} width={880} height={1100} loading={eager ? 'eager' : 'lazy'} decoding="async" />
           {images[1] && <img className="product-image-hover" src={images[1]} alt="" aria-hidden="true" loading="lazy" decoding="async" />}
         </Link>
         <button className="product-add" type="button" onClick={() => setQuickView(true)} aria-label={`Choose options for ${product.name}`}><Plus size={17} /></button>
