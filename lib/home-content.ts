@@ -2,35 +2,33 @@
 // replace these placeholders without touching the layout.
 import { unsplash } from '@/lib/images'
 
-const street = unsplash('photo-1529139574466-a303027c1d8b', 2000)
-const friends = unsplash('photo-1483985988355-763728e1935b', 1600)
-const outfit = unsplash('photo-1539109136881-3be0616acf4b', 1200)
-const handbag = unsplash('photo-1584917865442-de89df76afd3', 1200)
+// Real photography under the free Unsplash License.
+const photo = (id: string, width = 900) => unsplash(`photo-${id}`, width)
 
 export const slides = [
-  { image: street, title: 'The new season', line: 'Pieces for the in-between. Made to wear on repeat.', cta: 'Shop now', href: '/products' },
-  { image: friends, title: 'Out all day', line: 'Easy layers that keep up from first coffee to last call.', cta: 'Shop clothing', href: '/products?category=Clothing' },
-  { image: handbag, title: 'Carry more', line: 'Roomy, structured bags for the things you actually need.', cta: 'Shop bags', href: '/products?category=Bags' },
+  { image: photo('1554559544-b0873a940423', 2200), title: 'The new season', line: 'Pieces for the in-between. Made to wear on repeat.', cta: 'Shop now', href: '/products' },
+  { image: photo('1445052693476-5134dfe40f70', 2200), title: 'Out all day', line: 'Easy layers that keep up from first coffee to last call.', cta: 'Shop clothing', href: '/products?category=Clothing' },
+  { image: photo('1506152983158-b4a74a01c721', 2200), title: 'Carry more', line: 'Bags for the things you actually need.', cta: 'Shop bags', href: '/products?category=Bags' },
 ]
 
 export const duo = [
-  { image: outfit, title: 'Clothing', href: '/products?category=Clothing' },
-  { image: handbag, title: 'Bags', href: '/products?category=Bags' },
+  { image: photo('1589351189946-b8eb5e170ba6', 1200), title: 'Clothing', href: '/products?category=Clothing' },
+  { image: photo('1560891958-68bb1fe7fb78', 1200), title: 'Bags', href: '/products?category=Bags' },
 ]
 
 export const tiles = [
-  { image: '/product-linen-dress.webp', title: 'Dresses & layers', href: '/products?category=Clothing' },
-  { image: '/product-carryall.webp', title: 'Everyday carry', href: '/products?category=Bags' },
-  { image: '/product-gold-hoops.webp', title: 'Little extras', href: '/products?category=Accessories' },
-  { image: '/product-linen-dress-alt.webp', title: 'On sale', href: '/sale' },
+  { image: photo('1575633596232-b768665ea397'), title: 'Dresses & layers', href: '/products?category=Clothing' },
+  { image: photo('1559563458-527698bf5295'), title: 'Everyday carry', href: '/products?category=Bags' },
+  { image: photo('1610214354095-684029c14300'), title: 'Little extras', href: '/products?category=Accessories' },
+  { image: photo('1556630184-066f7ac4e15f'), title: 'On sale', href: '/sale' },
 ]
 
 export const lookbook = [
-  '/atelier-hero.webp', '/product-linen-dress-alt.webp', '/product-carryall-alt.webp',
-  '/product-gold-hoops-alt.webp', '/product-linen-dress.webp', '/product-carryall.webp',
-]
+  '1561579837-703b7e147e34', '1725526750253-0abf4c3f4665', '1671644730555-916aa8d8157f',
+  '1561579575-5913b3fdbfde', '1676716107070-1f9ef2a1ac3e', '1561579700-35cab6f3e945',
+].map((id) => photo(id))
 
-export const banner = friends
+export const banner = photo('1524275406383-49f669cf763a', 2200)
 
 export const gifts = [
   { image: '/product-gifts/embroidered-tote.webp', name: 'Mini tote' },
