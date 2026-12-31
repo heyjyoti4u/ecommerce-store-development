@@ -119,7 +119,7 @@ export default function Storefront({ products }: { products: Product[] }) {
         <ul>{gifts.map((gift) => <li key={gift.name}><img src={gift.image} alt="" loading="lazy" /><span>{gift.name}</span></li>)}</ul>
       </section>
 
-      <section className="hm-block">
+      <section className="hm-block hm-looks-block">
         <div className="hm-head"><h2>The lookbook</h2></div>
         <div className="hm-rail hm-looks">{lookbook.map((image) => <img key={image} src={image} alt="" loading="lazy" />)}</div>
       </section>

@@ -6,9 +6,9 @@ import { unsplash } from '@/lib/images'
 const photo = (id: string, width = 900) => unsplash(`photo-${id}`, width)
 
 export const slides = [
-  { image: photo('1554559544-b0873a940423', 2200), title: 'The new season', line: 'Pieces for the in-between. Made to wear on repeat.', cta: 'Shop now', href: '/products' },
-  { image: photo('1445052693476-5134dfe40f70', 2200), title: 'Out all day', line: 'Easy layers that keep up from first coffee to last call.', cta: 'Shop clothing', href: '/products?category=Clothing' },
-  { image: photo('1506152983158-b4a74a01c721', 2200), title: 'Carry more', line: 'Bags for the things you actually need.', cta: 'Shop bags', href: '/products?category=Bags' },
+  { image: photo('1662532577856-e8ee8b138a8b', 2200), title: 'The new season', line: 'Pieces for the in-between. Made to wear on repeat.', cta: 'Shop now', href: '/products' },
+  { image: photo('1612731486606-2614b4d74921', 2200), title: 'Out all day', line: 'Easy layers that keep up from first coffee to last call.', cta: 'Shop clothing', href: '/products?category=Clothing' },
+  { image: photo('1577909698488-3c3705c9c265', 2200), title: 'Carry more', line: 'Bags for the things you actually need.', cta: 'Shop bags', href: '/products?category=Bags' },
 ]
 
 export const duo = [

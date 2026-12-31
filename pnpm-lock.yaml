@@ -19,6 +19,9 @@ importers:
       '@fontsource-variable/playfair-display':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/courier-prime':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@supabase/supabase-js':
         specifier: ^2.119.2
         version: 2.119.2(@opentelemetry/api@1.10.0)
@@ -658,6 +661,9 @@ packages:
 
   '@fontsource-variable/playfair-display@5.3.1':
     resolution: {integrity: sha512-mdMgIReoDsChVlJ+HMEVLtSV0TdeMA0mCQxmMuBZhPQvJ2Cz92swOUx7L+f7tgZBj+iJF51auwTsAoItvL+ehw==}
+
+  '@fontsource/courier-prime@6.0.0':
+    resolution: {integrity: sha512-XsQRKUyDvMLJbXp1El3ZxzwARaiViGvYIQeVVuacFrWVNzi0pHLAXynsFbKaPK0kzXC8LcyeUpDuJwBjYKAoFA==}
 
   '@google-cloud/firestore-api@0.7.1':
     resolution: {integrity: sha512-CM6Xm8P/eU59AgH94whcJxA4jaUUgH8Lj4Ki425yFlICEsOaw7Sc6XuezvrZGoXec+W5iVsQgPrZHnwF5g98Kg==}
@@ -3466,6 +3472,8 @@ snapshots:
   '@fontsource-variable/dm-sans@5.3.1': {}
 
   '@fontsource-variable/playfair-display@5.3.1': {}
+
+  '@fontsource/courier-prime@6.0.0': {}
 
   '@google-cloud/firestore-api@0.7.1(supports-color@10.2.2)':
     dependencies:
