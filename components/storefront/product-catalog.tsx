@@ -1,9 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import ProductCard from '@/components/storefront/product-card'
+import LookTile from '@/components/storefront/look-tile'
+import type { LookCampaign } from '@/lib/look'
 import type { Product } from '@/lib/store-products'
 import { activeFilterCount, filterProducts, noFilters, priceBands, sortOptions, sortProducts, type Filters, type SortId } from '@/lib/filters'
 import { getColorSwatch } from '@/lib/color-swatches'
@@ -13,7 +15,7 @@ const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
 const pageSize = 24
 const unique = (values: string[]) => [...new Set(values)]
 
-export default function ProductCatalog({ products, initialCategory = 'Everything', linked = false }: { products: Product[]; initialCategory?: string; linked?: boolean }) {
+export default function ProductCatalog({ products, initialCategory = 'Everything', linked = false, campaigns = [] }: { products: Product[]; initialCategory?: string; linked?: boolean; campaigns?: LookCampaign[] }) {
   const [category, setCategory] = useState(categories.includes(initialCategory) ? initialCategory : 'Everything')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortId>('featured')
@@ -41,6 +43,11 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
     return sortProducts(matching, sort)
   }, [inCategory, filters, query, sort])
   const active = activeFilterCount(filters)
+  // Looks belong to browsing: a search or a filter shows matching products only.
+  const looks = query.trim() || active ? [] : campaigns.filter((look) => look.collections.includes(category))
+  const page = visible.slice(0, shown)
+  // A look goes after its row of four (two rows of two on phones), or at the end of a short list.
+  const looksAt = (index: number) => looks.filter((look) => Math.min(look.afterRow * 4, page.length) === index).map((look) => <LookTile key={look.id} look={look} products={products} />)
 
   const toggle = (group: 'prices' | 'sizes' | 'colors', value: string) => setFilters((current) => ({ ...current, [group]: current[group].includes(value) ? current[group].filter((item) => item !== value) : [...current[group], value] }))
   const check = (label: string, checked: boolean, onChange: () => void, swatch?: string) => <label className="filter-option" key={label}><input type="checkbox" checked={checked} onChange={onChange} />{swatch && <i style={{ background: swatch }} aria-hidden="true" />}{label}</label>
@@ -85,7 +92,7 @@ export default function ProductCatalog({ products, initialCategory = 'Everything
       </aside>}
       <div className="catalog-results">
         <h2 className="sr-only">Products</h2>
-        {visible.length ? <div className="product-grid">{visible.slice(0, shown).map((product, index) => <ProductCard key={product.id} product={product} eager={index < 4} />)}</div>
+        {visible.length ? <div className="product-grid has-looks">{page.map((product, index) => <Fragment key={product.id}>{looksAt(index)}<ProductCard product={product} eager={index < 4} /></Fragment>)}{looksAt(page.length)}</div>
           : products.length === 0
           ? <EmptyState title="Nothing here just yet" text="New pieces are on the way." action={{ label: 'Go to the home page', href: '/' }} />
           : <EmptyState title="No pieces match" text="Try a different search or remove a filter." action={{ label: 'Clear filters', onClick: () => { setFilters(noFilters); setQuery('') } }} />}

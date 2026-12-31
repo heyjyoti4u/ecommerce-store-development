@@ -25,7 +25,7 @@ export function hasCatalogConfiguration() {
   return Boolean(url && key)
 }
 
-function getServerSupabase() {
+export function getServerSupabase() {
   const { url, key } = getSupabaseConfig()
   if (!url || !key) throw new Error('Supabase catalog is not configured.')
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, db: { retry: false }, global: { fetch: guardedFetch('supabase', 8_000) } })

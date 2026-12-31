@@ -3,6 +3,7 @@ import StoreHeader from '@/components/store-header'
 import ProductCatalog from '@/components/storefront/product-catalog'
 import JsonLd from '@/components/json-ld'
 import { getCatalog } from '@/lib/catalog'
+import { getCampaigns } from '@/lib/campaigns'
 import { categoryCopy, findCategory } from '@/lib/categories'
 import { breadcrumbSchema, itemListSchema, pageMetadata } from '@/lib/seo'
 
@@ -19,7 +20,7 @@ export async function generateMetadata({ searchParams }: Props) {
 }
 
 export default async function ProductsPage({ searchParams }: Props) {
-  const [params, products] = await Promise.all([searchParams, getCatalog()])
+  const [params, products, looks] = await Promise.all([searchParams, getCatalog(), getCampaigns()])
   const category = findCategory(params.category)
   const shown = category ? products.filter((product) => product.category === category) : products
   const trail = [{ name: 'Home', path: '/' }, { name: 'Shop', path: '/products' }, ...(category ? [{ name: category, path: `/products?category=${category}` }] : [])]
@@ -28,6 +29,6 @@ export default async function ProductsPage({ searchParams }: Props) {
     <main className="store-page shop-page">
       <nav className="store-breadcrumb" aria-label="Breadcrumb"><Link href="/">Home</Link><span>/</span>{category ? <><Link href="/products">Shop</Link><span>/</span>{category}</> : 'Shop'}</nav>
       <h1 className="shop-title">{category ?? 'Shop all'}</h1>
-      <ProductCatalog key={category ?? 'all'} products={products} initialCategory={category} linked />
+      <ProductCatalog key={category ?? 'all'} products={products} initialCategory={category} campaigns={looks} linked />
     </main></>
 }

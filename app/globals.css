@@ -2695,3 +2695,52 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .announcement, .product-badge, .product-discount { font-size:10px !important; }
   .footer .footer-col a, .hm-cover u, .hm-head a, .filter-sort-button { font-size:12px; }
 }
+
+/* ── Category picture blocks ── */
+.cat-tiles { display:flex; gap:10px; overflow-x:auto; padding:0 8px 18px; }
+.cat-tiles button { flex:0 0 132px; display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 8px 8px; border:1px solid transparent; border-radius:14px; background:#f4f4f4; color:#000; cursor:pointer; }
+.cat-tiles button.is-active { border-color:#000; }
+.cat-tiles span { font-size:12px; }
+.cat-tiles img { width:100%; aspect-ratio:1; object-fit:contain; mix-blend-mode:multiply; }
+@media (max-width:620px) { .cat-tiles { gap:8px; } .cat-tiles button { flex-basis:88px; border-radius:12px; padding:8px 6px 6px; } .cat-tiles span { font-size:11px; } }
+
+/* ── Shop the look ── */
+.product-grid.has-looks { grid-auto-flow:row dense; }
+.look-tile { position:relative; grid-column:span 2; grid-row:span 2; min-width:0; overflow:hidden; background:#eee; }
+.look-tile.is-right { grid-column:3 / span 2; }
+.look-media { position:absolute; inset:0; container-type:size; overflow:hidden; }
+.look-media video { width:100%; height:100%; object-fit:cover; }
+.look-cover { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:max(100cqw, calc(100cqh * var(--ratio))); aspect-ratio:var(--ratio); }
+.look-cover img, .look-whole img { display:block; width:100%; height:100%; object-fit:cover; }
+.look-whole { position:relative; aspect-ratio:var(--ratio); width:100%; }
+.look-spot { position:absolute; width:22px; height:22px; margin:-11px 0 0 -11px; padding:0; border:7px solid rgba(255,255,255,.65); border-radius:50%; background:#000; cursor:pointer; z-index:1; }
+.look-copy { position:absolute; left:0; right:0; bottom:0; display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:40px 20px 20px; background:linear-gradient(transparent, rgba(0,0,0,.5)); pointer-events:none; }
+.look-copy h3, .look-copy p { margin:0; color:#fff; }
+.look-copy h3 { font-size:20px; text-transform:uppercase; }
+.look-copy p { font-size:13px; }
+.look-open { display:inline-flex; align-items:center; gap:7px; padding:10px 14px; border:0; background:#fff; color:#000; font-size:12px; text-transform:uppercase; cursor:pointer; pointer-events:auto; }
+.look-layer { position:fixed; inset:0; z-index:1000; }
+.look-scrim { position:absolute; inset:0; width:100%; border:0; background:rgba(0,0,0,.35); }
+.look-drawer { position:absolute; top:0; right:0; bottom:0; width:min(960px,100%); overflow-y:auto; overscroll-behavior:contain; background:#fff; outline:0; }
+.look-drawer header { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; padding:20px 28px; background:#fff; }
+.look-drawer header h2 { margin:0; font-size:19px; text-transform:uppercase; }
+.look-drawer header button { border:0; background:none; color:#000; cursor:pointer; }
+.look-body { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:28px; align-items:start; padding:0 28px 28px; }
+.look-photo { position:sticky; top:76px; }
+.look-photo video { width:100%; }
+.look-products { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0; padding:0; list-style:none; }
+.look-products li { position:relative; border:1px solid transparent; }
+.look-products li.is-picked { border-color:#000; }
+.look-products a { display:flex; flex-direction:column; gap:5px; padding-bottom:8px; color:#000; }
+.look-products a img { width:100%; aspect-ratio:3/4; object-fit:contain; mix-blend-mode:multiply; background:#f4f4f4; }
+.look-products a span, .look-products a strong { padding:0 6px; font-size:12px; }
+.look-products a s { margin-left:8px; }
+.look-products .wishlist-control { position:absolute; top:8px; right:8px; margin:0; }
+@media (max-width:1024px) {
+  .look-tile, .look-tile.is-right { grid-column:1 / -1; grid-row:span 1; aspect-ratio:4/5; max-height:80svh; width:100%; }
+}
+@media (max-width:620px) {
+  .look-drawer header { padding:16px; }
+  .look-body { grid-template-columns:1fr; gap:14px; padding:0 12px 24px; }
+  .look-photo { position:static; }
+}

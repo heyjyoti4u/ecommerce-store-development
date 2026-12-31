@@ -10,3 +10,4 @@ firebase-customer-account.sql
 storefront-hardening.sql
 operations.sql
 expire-unpaid-orders.sql
+campaigns.sql

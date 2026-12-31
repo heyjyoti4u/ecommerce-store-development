@@ -1,13 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { ArrowRight, Pause, Play } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { isBestseller } from '@/lib/filters'
 import StoreHeader from '@/components/store-header'
 import ProductCard from '@/components/storefront/product-card'
-import Glide from '@/components/motion/glide'
 import { banner, duo, faqs, gifts, lookbook, slides, tiles } from '@/lib/home-content'
 
 const categories = ['Everything', 'Clothing', 'Bags', 'Accessories']
@@ -39,15 +38,6 @@ function Hero() {
   </section>
 }
 
-function Rail({ products }: { products: Product[] }) {
-  const track = useRef<HTMLDivElement>(null)
-  const move = (direction: number) => track.current?.scrollBy({ left: direction * track.current.clientWidth * 0.8, behavior: 'smooth' })
-  return <section className="hm-block">
-    <div className="hm-head"><h2>New in</h2><div className="hm-arrows"><button type="button" aria-label="Previous products" onClick={() => move(-1)}><ArrowLeft size={17} /></button><button type="button" aria-label="More products" onClick={() => move(1)}><ArrowRight size={17} /></button></div></div>
-    <div className="hm-rail" ref={track}>{products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
-  </section>
-}
-
 export default function Storefront({ products }: { products: Product[] }) {
   const [category, setCategory] = useState('Everything')
   const [email, setEmail] = useState('')
@@ -59,6 +49,9 @@ export default function Storefront({ products }: { products: Product[] }) {
     .filter((product) => category === 'Everything' || product.category === category)
     .sort((a, b) => Number(isBestseller(b)) - Number(isBestseller(a)))
     .slice(0, 4), [products, category])
+
+  // Each category shows one of its own products; "Everything" takes the last so it differs.
+  const tileImage = (item: string) => (item === 'Everything' ? products[products.length - 1] : products.find((product) => product.category === item))?.image
 
   async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -89,17 +82,18 @@ export default function Storefront({ products }: { products: Product[] }) {
         {duo.map((item) => <Link key={item.title} href={item.href} className="hm-cover"><img src={item.image} alt="" loading="lazy" /><span><strong>{item.title}</strong><em>Shop now</em></span></Link>)}
       </section>
 
-      {products.length > 0 && <Rail products={products.slice(0, 10)} />}
-
       <section className="hm-tiles" aria-label="Categories">
         {tiles.map((tile) => <Link key={tile.title} href={tile.href} className="hm-tile"><img src={tile.image} alt="" loading="lazy" /><span>{tile.title}</span></Link>)}
       </section>
 
       <section id="shop" className="hm-block">
         <div className="hm-head"><h2>Best sellers</h2><Link className="hm-link" href="/products">View all</Link></div>
-        <Glide className="category-row" label="Filter by category" active={category}>
-          {categories.map((item) => <button key={item} type="button" className={`category-chip ${category === item ? 'is-active' : ''}`} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}
-        </Glide>
+        <div className="cat-tiles" role="group" aria-label="Filter by category">
+          {categories.map((item) => <button key={item} type="button" className={category === item ? 'is-active' : ''} aria-pressed={category === item} onClick={() => setCategory(item)}>
+            <span>{item}</span>
+            {tileImage(item) && <img src={tileImage(item)} alt="" loading="lazy" />}
+          </button>)}
+        </div>
         <div className="product-grid">{best.map((product) => <ProductCard key={product.id} product={product} />)}</div>
         {best.length === 0 && <p className="catalog-empty">New pieces are on their way. <Link className="hm-link" href="/products">See the whole collection</Link></p>}
       </section>
