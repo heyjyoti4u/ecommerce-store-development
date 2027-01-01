@@ -2865,3 +2865,11 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .footer .footer-right { grid-column:2; }
   .footer .footer-left a, .footer .footer-right a { font-size:15px; line-height:1.4; margin:0; padding:10px 0; }
 }
+
+/* Footer bottom: copyright on the left, "India · INR ₹" pushed fully right. */
+.footer .footer-bottom { display:flex; flex-direction:row; justify-content:space-between; align-items:center; width:100%; }
+.footer .footer-bottom span:last-child { margin-left:auto; text-align:right; white-space:nowrap; }
+@media (max-width:620px) {
+  .footer .footer-bottom { flex-direction:row; }
+  .footer .footer-bottom span:last-child { margin-left:auto; }
+}
