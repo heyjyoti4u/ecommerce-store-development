@@ -2882,3 +2882,16 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .footer .footer-bottom span:first-child { grid-column:1; }
   .footer .footer-bottom span:last-child { grid-column:2; margin-left:0; justify-self:start; text-align:left; white-space:nowrap; }
 }
+
+/* Footer (final, per screenshot): RIGHT column has exactly 3 items at the
+   right edge — Contact us, Privacy & Terms (below Contact us), Refunds &
+   cancellation. LEFT column: Shop all, Clothing, Our story, Bags & carry.
+   Bottom line: copyright left, India · INR ₹ on the same line at the right edge. */
+@media (max-width:620px) {
+  .footer .footer-left { grid-column:1; text-align:left; }
+  .footer .footer-right { grid-column:2; text-align:right; }
+  .footer .footer-right a { text-align:right; }
+  .footer .footer-bottom { grid-template-columns:1fr auto; }
+  .footer .footer-bottom span:first-child { grid-column:1; }
+  .footer .footer-bottom span:last-child { grid-column:2; justify-self:end; text-align:right; margin-left:0; white-space:nowrap; }
+}
