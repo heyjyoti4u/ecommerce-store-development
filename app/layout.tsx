@@ -5,6 +5,7 @@ import { WishlistProvider } from '@/components/storefront/wishlist-store'
 import { siteUrl } from '@/lib/site'
 import Magnetic from '@/components/motion/magnetic'
 import SiteFooter from '@/components/site-footer'
+import MobileBar from '@/components/mobile-bar'
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en-IN" className="bg-background">
       <body className="antialiased">
-        <CartProvider><WishlistProvider>{children}<SiteFooter /><Magnetic /></WishlistProvider></CartProvider>
+        <CartProvider><WishlistProvider>{children}<SiteFooter /><MobileBar /><Magnetic /></WishlistProvider></CartProvider>
       </body>
     </html>
   )

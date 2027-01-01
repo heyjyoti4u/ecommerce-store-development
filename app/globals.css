@@ -2746,3 +2746,30 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
 }
 
 .catalog-toolbar .catalog-search-input:focus, .catalog-toolbar .catalog-search-input:focus-visible { outline:0; box-shadow:none; }
+
+/* ── Phone and tablet selling aids ── */
+.tab-bar, .buy-bar, .hm-offers { display:none; }
+@media (max-width:1024px) {
+  .tab-bar { display:block; position:fixed; left:0; right:0; bottom:0; z-index:40; background:#fff; border-top:1px solid #e8e8e8; padding-bottom:env(safe-area-inset-bottom); }
+  .tab-bar > div { display:grid; grid-template-columns:repeat(5,1fr); }
+  .tab-bar div > * { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; min-height:56px; justify-content:center; border:0; background:none; color:#000; font-size:11px; cursor:pointer; }
+  .tab-bar [aria-current=page] { box-shadow:inset 0 2px #000; }
+  .tab-bar b { position:absolute; top:6px; left:calc(50% + 6px); min-width:17px; height:17px; border-radius:9px; background:#000; color:#fff; font-size:11px; line-height:17px; animation:bag-pop .35s ease; }
+  .tab-nudge { display:flex; justify-content:space-between; gap:10px; width:100%; padding:9px 16px; border:0; background:#111; color:#fff; font-size:12px; text-align:left; cursor:pointer; }
+  body:has(.tab-bar) { padding-bottom:calc(56px + env(safe-area-inset-bottom)); }
+  body:has(.tab-nudge) { padding-bottom:calc(92px + env(safe-area-inset-bottom)); }
+
+  .buy-bar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:40; align-items:center; gap:14px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid #e8e8e8; animation:bar-up .25s ease; }
+  .buy-bar > div { flex:1; min-width:0; display:grid; gap:2px; }
+  .buy-bar s { margin-left:8px; font-size:12px; }
+  .buy-bar small { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .buy-bar > button { flex:0 0 min(48%,260px); min-height:48px; }
+  body:has(.buy-bar) { padding-bottom:76px; }
+
+  .hm-offers { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding-inline:8px; padding:12px 8px 0; }
+  .hm-offers a { flex:0 0 min(62%,240px); scroll-snap-align:start; display:grid; gap:4px; padding:14px 16px; border:1px solid #111; border-radius:12px; color:#000; }
+  .hm-offers strong { font-size:14px; text-transform:uppercase; }
+  .hm-offers span { font-size:12px; }
+}
+@keyframes bar-up { from { transform:translateY(100%); } }
+@keyframes bag-pop { 50% { transform:scale(1.35); } }

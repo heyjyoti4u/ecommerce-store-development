@@ -2,7 +2,7 @@
 
 import AddToBagButton from '@/components/motion/add-to-bag-button'
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Truck, RotateCcw, ShieldCheck, Gift } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { formatPrice, getProductImages } from '@/lib/store-products'
@@ -20,6 +20,15 @@ export default function ProductDetailExperience({ product, recommendations }: { 
   const [activeImage, setActiveImage] = useState(0)
   const touchStart = useRef(0)
   const { add, openDrawer } = useCart()
+  // The buy bar (phones and tablets) appears while the main button is off screen.
+  const actions = useRef<HTMLDivElement>(null)
+  const [barShown, setBarShown] = useState(false)
+  useEffect(() => {
+    if (!actions.current) return
+    const watch = new IntersectionObserver(([entry]) => setBarShown(!entry.isIntersecting))
+    watch.observe(actions.current)
+    return () => watch.disconnect()
+  }, [])
   const images = getProductImages(product, color)
   const hasColors = product.colors.length > 0
   const hasSizes = product.sizes.length > 0
@@ -72,7 +81,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
         </div>
 
         {variantStock === 0 && <p className="detail-note" role="status">This variant is currently out of stock.</p>}
-        <div className="pdp-actions">
+        <div className="pdp-actions" ref={actions}>
           <AddToBagButton className="button-dark detail-add" disabled={!canAddToBag} onAdd={() => add(product, size, color)} onDone={openDrawer}>Add to bag</AddToBagButton>
           <WishlistButton productId={product.id} className="pdp-heart" />
         </div>
@@ -83,6 +92,11 @@ export default function ProductDetailExperience({ product, recommendations }: { 
         </ul>
       </section>
     </div>
+
+    {barShown && <div className="buy-bar">
+      <div><strong>{formatPrice(product.price)}{product.oldPrice && <s>{formatPrice(product.oldPrice)}</s>}</strong><small>{[color, size].filter(Boolean).join(' · ') || product.name}</small></div>
+      <AddToBagButton className="button-dark" disabled={!canAddToBag} onAdd={() => add(product, size, color)} onDone={openDrawer}>{variantStock === 0 ? 'Out of stock' : 'Add to bag'}</AddToBagButton>
+    </div>}
 
     <section className="product-detail-lower" aria-label="Product information">
       {product.sizeChart?.length ? <details className="detail-size-guide detail-wide-accordion">

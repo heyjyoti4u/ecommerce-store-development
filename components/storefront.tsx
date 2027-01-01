@@ -1,5 +1,7 @@
 'use client'
 
+import { discountPercent, FREE_SHIPPING_THRESHOLD, FREE_GIFT_THRESHOLD } from '@/lib/promotions'
+import { formatPrice } from '@/lib/store-products'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, Pause, Play } from 'lucide-react'
@@ -53,6 +55,8 @@ export default function Storefront({ products }: { products: Product[] }) {
   // Each category shows one of its own products; "Everything" takes the last so it differs.
   const tileImage = (item: string) => (item === 'Everything' ? products[products.length - 1] : products.find((product) => product.category === item))?.image
 
+  const topDiscount = Math.max(0, ...products.map((product) => discountPercent(product.price, product.oldPrice)))
+
   async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubscribing(true)
@@ -72,6 +76,13 @@ export default function Storefront({ products }: { products: Product[] }) {
     <main className="hm">
       <StoreHeader />
       <Hero />
+
+      <div className="hm-offers" aria-label="Current offers">
+        {topDiscount > 0 && <Link href="/sale"><strong>Up to {topDiscount}% off</strong><span>Shop the sale</span></Link>}
+        <Link href="/products"><strong>Free shipping</strong><span>On orders from {formatPrice(FREE_SHIPPING_THRESHOLD)}</span></Link>
+        <Link href="/products"><strong>Free gift</strong><span>Choose one at {formatPrice(FREE_GIFT_THRESHOLD)}</span></Link>
+        <Link href="/shipping"><strong>Cash on delivery</strong><span>And 7-day returns</span></Link>
+      </div>
 
       <section className="hm-statement">
         <h2>Clothes you can live in</h2>
