@@ -2873,3 +2873,12 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .footer .footer-bottom { flex-direction:row; }
   .footer .footer-bottom span:last-child { margin-left:auto; }
 }
+
+/* Footer bottom alignment (mobile): "India · INR ₹" sits in the SAME
+   right column as Contact us — its line starts exactly under the
+   Contact us column, not pushed to the far right edge. */
+@media (max-width:620px) {
+  .footer .footer-bottom { display:grid; grid-template-columns:1fr 1fr; gap:4px 24px; width:100%; }
+  .footer .footer-bottom span:first-child { grid-column:1; }
+  .footer .footer-bottom span:last-child { grid-column:2; margin-left:0; justify-self:start; text-align:left; white-space:nowrap; }
+}
