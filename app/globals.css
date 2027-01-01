@@ -2829,3 +2829,22 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
 @media (max-width:620px) {
   .oro-header .brand { font-size:21px; }
 }
+
+/* Mobile footer (phones only): NOT 3 cramped columns.
+   Just 2 rows of page links, big and easy to tap/read.
+   Row 1: Shop links | Help links
+   Row 2: Our story / Sale (About column)
+   The long note + Install button are hidden on phones to keep it short. */
+@media (max-width:620px) {
+  .footer { padding:34px 22px 22px; }
+  .footer .footer-top { display:grid; grid-template-columns:1fr 1fr; gap:6px 28px; padding-bottom:22px; }
+  .footer .footer-top > :first-child { grid-column:1 / -1; margin-bottom:14px; }
+  .footer .footer-brand { font-size:26px; }
+  .footer .footer-note,
+  .footer .footer-top > :first-child button,
+  .footer .footer-top > :first-child .pwa-install-wrap { display:none; }
+  .footer .footer-col { display:block; min-width:0; }
+  .footer .footer-col h2 { display:none; }
+  .footer .footer-col a { display:block; font-size:15px; line-height:1.4; margin:0; padding:11px 0; color:#fff; }
+  .footer .footer-bottom { display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:12px; font-size:12px; line-height:1.5; padding-top:16px; }
+}
