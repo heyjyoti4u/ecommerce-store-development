@@ -2913,3 +2913,14 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .footer .footer-bottom { grid-template-columns:1fr auto; }
   .footer .footer-bottom span:last-child { grid-column:2; justify-self:end; text-align:right; }
 }
+
+/* Shop page category tag banner (same as home Best sellers): mobile + tablet only.
+   Visible up to 768px, completely hidden on PC/laptop screens. */
+.shop-cat-tiles { display:none; }
+.shop-cat-tiles a { flex:0 0 132px; display:flex; flex-direction:column; align-items:center; gap:6px; padding:10px 8px 8px; border:1px solid transparent; border-radius:14px; background:#f4f4f4; color:#000; text-decoration:none; }
+.shop-cat-tiles a.is-active { border-color:#000; }
+@media (max-width:768px) {
+  .shop-cat-tiles { display:flex; }
+  .shop-cat-tiles a { flex-basis:88px; border-radius:12px; padding:8px 6px 6px; }
+  .shop-cat-tiles a span { font-size:11px; }
+}
