@@ -2941,3 +2941,21 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
 @media (min-width:769px) {
   .home-cat-tiles, .shop-cat-tiles { display:none !important; }
 }
+
+/* Footer brand row: desktop/tablet keep Install button below the note;
+   phones only — button sits on the ORO line at the right edge. */
+.footer .footer-brandrow { display:block; }
+@media (max-width:620px) {
+  .footer .footer-brandrow { display:flex; flex-direction:row; justify-content:space-between; align-items:center; gap:12px; }
+  .footer .footer-brandrow .pwa-install-wrap { margin:0; flex:0 0 auto; }
+  .footer .footer-brandrow .pwa-install { white-space:nowrap; }
+}
+
+/* Mobile footer: Install button back on the ORO line (right edge).
+   Override the older rule that hid it on phones. Note stays hidden on phones;
+   PC/laptop/tablet keep note + button exactly as before. */
+@media (max-width:620px) {
+  .footer .footer-brandblock .pwa-install-wrap { display:block !important; margin:0; }
+  .footer .footer-brandblock button.pwa-install { display:inline-flex !important; }
+  .footer .footer-brandblock .pwa-install-message { display:block; }
+}

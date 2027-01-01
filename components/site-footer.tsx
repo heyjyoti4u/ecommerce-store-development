@@ -6,9 +6,11 @@ export default function SiteFooter() {
     <footer className="footer">
       <div className="footer-top">
         <div className="footer-brandblock">
-          <Link className="footer-brand serif" href="/">ORO</Link>
+          <div className="footer-brandrow">
+            <Link className="footer-brand serif" href="/">ORO</Link>
+            <InstallAppButton />
+          </div>
           <p className="footer-note">Thoughtful clothes and little extras for wherever the day takes you. From India, with a little love.</p>
-          <InstallAppButton />
         </div>
         <div className="footer-left">
           <Link href="/products">Shop all</Link>
