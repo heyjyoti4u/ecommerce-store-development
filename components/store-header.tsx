@@ -51,16 +51,6 @@ export default function StoreHeader() {
 
     <header className={`site-header oro-header ${home && !scrolled && !open ? 'is-clear' : ''}`}>
       <div className="header-main oro-header-main">
-        <button
-          className="mobile-menu"
-          type="button"
-          aria-label={open ? 'Close navigation' : 'Open navigation'}
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-        >
-          {open ? <X size={20} /> : <Menu size={20} />}
-        </button>
-
         <Link className="brand serif" href="/" aria-label="ORO home">ORO</Link>
 
         <nav className="header-nav multi-nav oro-desktop-nav" aria-label="Main navigation">
