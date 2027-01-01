@@ -2924,3 +2924,9 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .shop-cat-tiles a { flex-basis:88px; border-radius:12px; padding:8px 6px 6px; }
   .shop-cat-tiles a span { font-size:11px; }
 }
+
+/* Home Best sellers tag banner: mobile + tablet only (<=768px), hidden on PC.
+   (Products page banner .shop-cat-tiles behaves the same way.) */
+@media (min-width:769px) {
+  .home-cat-tiles { display:none; }
+}

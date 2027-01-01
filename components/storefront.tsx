@@ -99,7 +99,7 @@ export default function Storefront({ products }: { products: Product[] }) {
 
       <section id="shop" className="hm-block">
         <div className="hm-head"><h2>Best sellers</h2><Link className="hm-link" href="/products">View all</Link></div>
-        <div className="cat-tiles" role="group" aria-label="Filter by category">
+        <div className="cat-tiles home-cat-tiles" role="group" aria-label="Filter by category">
           {categories.map((item) => <button key={item} type="button" className={category === item ? 'is-active' : ''} aria-pressed={category === item} onClick={() => setCategory(item)}>
             <span>{item}</span>
             {tileImage(item) && <img src={tileImage(item)} alt="" loading="lazy" />}
