@@ -4,7 +4,7 @@ import { discountPercent, FREE_SHIPPING_THRESHOLD, FREE_GIFT_THRESHOLD } from '@
 import { formatPrice } from '@/lib/store-products'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, Pause, Play } from 'lucide-react'
+import { ArrowRight, Pause, Play, Tag, Truck, Gift, Banknote } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { isBestseller } from '@/lib/filters'
 import StoreHeader from '@/components/store-header'
@@ -78,10 +78,10 @@ export default function Storefront({ products }: { products: Product[] }) {
       <Hero />
 
       <div className="hm-offers" aria-label="Current offers">
-        {topDiscount > 0 && <Link href="/sale"><strong>Up to {topDiscount}% off</strong><span>Shop the sale</span></Link>}
-        <Link href="/products"><strong>Free shipping</strong><span>On orders from {formatPrice(FREE_SHIPPING_THRESHOLD)}</span></Link>
-        <Link href="/products"><strong>Free gift</strong><span>Choose one at {formatPrice(FREE_GIFT_THRESHOLD)}</span></Link>
-        <Link href="/shipping"><strong>Cash on delivery</strong><span>And 7-day returns</span></Link>
+        {topDiscount > 0 && <Link href="/sale" className="is-sale"><Tag size={20} /><strong>Up to {topDiscount}% off</strong><span>Shop the sale →</span></Link>}
+        <Link href="/products"><Truck size={20} /><strong>Free shipping</strong><span>On orders from {formatPrice(FREE_SHIPPING_THRESHOLD)}</span></Link>
+        <Link href="/products"><Gift size={20} /><strong>Free gift</strong><span>Choose one at {formatPrice(FREE_GIFT_THRESHOLD)}</span></Link>
+        <Link href="/shipping"><Banknote size={20} /><strong>Cash on delivery</strong><span>With 7-day returns</span></Link>
       </div>
 
       <section className="hm-statement">
