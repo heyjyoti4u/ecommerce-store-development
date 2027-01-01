@@ -4,6 +4,8 @@ import { razorpayRequest, getSupabaseServiceClient } from '@/lib/razorpay-server
 import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { refundCancelledOrder } from '@/lib/refunds'
 import { api } from '@/lib/api'
+import { background } from '@/lib/background'
+import { sendOrderEmail } from '@/lib/order-email'
 import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
@@ -62,6 +64,7 @@ export const POST = api('checkout.confirm', { limit: 30, windowSeconds: 60 }, as
       log.error('checkout.confirm_failed', error?.message ?? 'No order returned', { orderId: order.id })
       return NextResponse.json({ error: 'Payment is verified, but the order update failed. Please contact support with payment ID ' + razorpay_payment_id }, { status: 503 })
     }
+    await background(() => sendOrderEmail(order.id, 'paid'))
     return NextResponse.json({ state: 'paid', orderNumber: data.order_number, total: Number(data.total), currency: 'INR' })
   } catch (cause) {
     log.error('checkout.verify_failed', cause)

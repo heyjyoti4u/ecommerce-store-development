@@ -1,3 +1,4 @@
+import { supportEmail } from '@/lib/site'
 import Storefront from '@/components/storefront'
 import { getCatalog } from '@/lib/catalog'
 import JsonLd from '@/components/json-ld'
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export const metadata = pageMetadata({ title: 'ORO — Everyday clothes, bags & accessories', description: 'Shop everyday clothes, bags and accessories from ORO in India. Free shipping on orders of ₹699 or more and a free gift from ₹999.', path: '/' })
 
 const siteSchema = [
-  { '@context': 'https://schema.org', '@type': 'Organization', name: 'ORO', url: absoluteUrl('/'), logo: absoluteUrl('/oro-app-icon-512.png'), email: 'hello@oro.store' },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: 'ORO', url: absoluteUrl('/'), logo: absoluteUrl('/oro-app-icon-512.png'), ...(supportEmail && { email: supportEmail }) },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: 'ORO', url: absoluteUrl('/'), inLanguage: 'en-IN' },
 ]
 

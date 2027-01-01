@@ -114,7 +114,7 @@ export default function ProductDetailExperience({ product, recommendations }: { 
         <p>Choose one of four little extras when your bag reaches {formatPrice(FREE_GIFT_THRESHOLD)}.</p>
         <div className="detail-gift-preview">{freeGifts.map((gift) => <div className="detail-gift-preview-item" key={gift.id}><img loading="lazy" decoding="async" src={gift.image} alt={gift.alt}/><span>{gift.name}</span></div>)}</div>
       </section>
-      <p className="product-contact-line">Need a hand? <a href="mailto:hello@oro.store">Talk to our team</a></p>
+      <p className="product-contact-line">Need a hand? <a href="/contact">Talk to our team</a></p>
     </section>
 
     {recommendations.length > 0 && <section className="product-recommendations" aria-labelledby="recommendations-title">

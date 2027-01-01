@@ -1,6 +1,7 @@
 import { razorpayRequest, getSupabaseServiceClient } from './razorpay-server.ts'
 import { refundCancelledOrder } from './refunds.ts'
 import { log } from './logger.ts'
+import { sendOrderEmail } from '@/lib/order-email'
 
 export type RazorpayWebhook = {
   event?: string
@@ -78,5 +79,6 @@ export async function processRazorpayEvent(event: RazorpayWebhook): Promise<void
     p_session_id: orderId, p_payment_intent_id: paymentId,
   })
   if (error) throw error
+  await sendOrderEmail(attempt.order_id, 'paid').catch((cause) => log.warn('email.failed', cause, { orderId: attempt.order_id }))
   return
 }

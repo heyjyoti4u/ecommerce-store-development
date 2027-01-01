@@ -1,4 +1,4 @@
-const STORE_WHATSAPP = '918144850416'
+import { supportWhatsApp as STORE_WHATSAPP } from './site'
 
 /** Opens a ready-made message the customer sends to confirm an order. */
 export function whatsappConfirmUrl(orderNumber: string, cashOnDelivery: boolean) {

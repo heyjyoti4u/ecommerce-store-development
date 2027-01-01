@@ -4,6 +4,8 @@ import { verifyFirebaseIdToken } from '@/lib/firebase/admin'
 import { settleCapturedPayment } from '@/lib/payments'
 import { freeGifts, shippingFor } from '@/lib/promotions'
 import { api } from '@/lib/api'
+import { background } from '@/lib/background'
+import { sendOrderEmail } from '@/lib/order-email'
 import { log } from '@/lib/logger'
 
 export const runtime = 'nodejs'
@@ -132,6 +134,7 @@ export const POST = api('orders.create', { limit: 30, windowSeconds: 60 }, async
         log.error('order.cod_status_failed', verificationError.message)
         return NextResponse.json({ error: 'Your order was saved, but WhatsApp confirmation setup failed. Please contact support with your order number.' }, { status: 503 })
       }
+      await background(() => sendOrderEmail(order.order_id, 'placed'))
       return NextResponse.json({ orderNumber: order.order_number, total: Number(order.total), currency: 'INR', paymentMethod: 'cod' }, { status: 201 })
     }
 
