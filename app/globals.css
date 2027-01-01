@@ -2895,3 +2895,21 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .footer .footer-bottom span:first-child { grid-column:1; }
   .footer .footer-bottom span:last-child { grid-column:2; justify-self:end; text-align:right; margin-left:0; white-space:nowrap; }
 }
+
+/* Footer FINAL fix: old mobile rules set `.footer-top > :last-child {display:contents}`,
+   which dropped Privacy & Terms into the LEFT column and left a big gap between
+   Contact us and Refunds. Force both columns to be real blocks:
+   LEFT (4): Shop all, Clothing, Our story, Bags & carry
+   RIGHT (3, flush to the right edge where INR was): Contact us, Privacy & Terms, Refunds & cancellation */
+.footer .footer-top > .footer-left,
+.footer .footer-top > .footer-right { display:block !important; min-width:0; }
+@media (max-width:620px) {
+  .footer .footer-top { grid-template-columns:1fr 1fr; }
+  .footer .footer-top > .footer-brandblock { grid-column:1 / -1; grid-row:1; }
+  .footer .footer-top > .footer-left { display:block !important; grid-column:1; grid-row:2; justify-self:stretch; text-align:left; }
+  .footer .footer-top > .footer-right { display:block !important; grid-column:2; grid-row:2; justify-self:stretch; text-align:right; }
+  .footer .footer-right a { display:block; text-align:right; }
+  .footer .footer-left a { display:block; text-align:left; }
+  .footer .footer-bottom { grid-template-columns:1fr auto; }
+  .footer .footer-bottom span:last-child { grid-column:2; justify-self:end; text-align:right; }
+}
