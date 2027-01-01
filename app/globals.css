@@ -2655,11 +2655,31 @@ main.store-page.shop-page { max-width:none; padding:20px 8px 64px; }
 .product-card .product-photo img.is-fill { object-fit:cover; }
 
 /* ── Type: typewriter for reading, sans capitals for headings, solid black ── */
-body, body * { font-family:var(--type) !important; font-weight:400 !important; letter-spacing:0 !important; }
+/* Reading text uses DM Sans: the earlier typewriter-everywhere override made
+   body text hard to read. --type is kept as a name so other rules still work. */
+:root { --type:'DM Sans Variable','DM Sans',Arial,Helvetica,sans-serif; }
+body, body * { font-family:var(--type) !important; letter-spacing:0 !important; }
+body { font-size:16px; line-height:1.55; }
 body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand) * { font-family:'DM Sans Variable',Arial,sans-serif !important; font-weight:600 !important; letter-spacing:.04em !important; }
 ::placeholder { color:#555; opacity:1; }
 .hm p, .hm-faq p, .hm-services p { color:#000; }
 .hm-slide-copy p, .hm-banner p, .footer, .footer a, .footer p { color:#fff; }
+
+/* Production readability pass (2027-01-01 audit): slightly larger small text and
+   roomier footer tap targets. Colour swatches (.color-dot / .collection-swatch)
+   are intentionally NOT changed here. */
+.announcement { font-size:12px; }
+.hm-link { font-size:13.5px; }
+.hm-faq p { font-size:14px; }
+.hm-services p { font-size:13.5px; }
+.product-info .product-name { font-size:13px; }
+.footer-col a { font-size:13px; margin:13px 0; padding:2px 0; }
+.wishlist-guest-note { font-size:14px; margin:0 8px 16px; }
+.field-error { display:block; color:#a12f22; font-size:13px; margin-top:6px; line-height:1.45; }
+.checkout-page .checkout-fields input[aria-invalid="true"] { border-color:#a12f22; }
+@media (max-width:620px) {
+  .product-info .product-name { font-size:12.5px; }
+}
 
 /* ── Phones and tablets (up to 1024px): a shorter, simpler home ── */
 @media (max-width:1024px) {

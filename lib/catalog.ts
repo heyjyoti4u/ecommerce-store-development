@@ -85,10 +85,19 @@ async function loadCatalog(): Promise<{ value: Product[]; store: boolean }> {
     oldPrice: row.old_price ? Number(row.old_price) : undefined,
     image: optimizedImage(row.image),
     hoverImage: undefined,
-    variantImages: row.variant_images ? Object.fromEntries(Object.entries(row.variant_images as Record<string, unknown>).map(([color, images]) => [color, toOptions(images).map(optimizedImage)])) : undefined,
+    variantImages: (() => {
+      const fromDb = row.variant_images
+        ? Object.fromEntries(Object.entries(row.variant_images as Record<string, unknown>).map(([color, images]) => [color, toOptions(images).map(optimizedImage)]))
+        : {}
+      // Every colour must have a photo: colours missing in the DB fall back to the main photo
+      // (for the hoodie the main photo is the black one, so "black" still shows correctly).
+      const colors: string[] = toOptions(row.colors)
+      const completed = Object.fromEntries(colors.map((color) => [color, fromDb[color]?.length ? fromDb[color] : [optimizedImage(row.image)]]))
+      return colors.length ? completed : undefined
+    })(),
     galleryImages: toOptions(row.gallery_images).map(optimizedImage),
-    alt: row.alt,
-    description: row.description,
+    alt: (typeof row.alt === 'string' && row.alt.trim()) || row.name,
+    description: (typeof row.description === 'string' && row.description.trim()) || `${row.name} from ORO — everyday ${String(row.category ?? '').toLowerCase() || 'essentials'}, priced in Indian rupees.`,
     sizes: toOptions(row.sizes),
     colors: toOptions(row.colors),
     badge: row.badge ?? undefined,

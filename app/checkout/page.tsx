@@ -81,6 +81,7 @@ export default function CheckoutPage() {
   const [existingEmail, setExistingEmail] = useState('')
   const [authLoading, setAuthLoading] = useState(true)
   const [error, setError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof CheckoutFields, string>>>({})
   const [pinStatus, setPinStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid' | 'unavailable'>('idle')
   const pinRequestId = useRef(0)
   const [saving, setSaving] = useState(false)
@@ -344,6 +345,33 @@ export default function CheckoutPage() {
     return { ...form, phone: digitsOnly(form.phone), address: [form.address.trim(), form.address2.trim()].filter(Boolean).join('\n') }
   }
 
+  // Per-field checks shown under each input, so a wrong email / mobile / PIN is obvious at once.
+  function validateForm(values: CheckoutFields): Partial<Record<keyof CheckoutFields, string>> {
+    const errors: Partial<Record<keyof CheckoutFields, string>> = {}
+    if (!values.name.trim()) errors.name = 'Please enter your full name.'
+    const email = values.email.trim().toLowerCase()
+    if (!email) errors.email = 'Please enter your email address.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = 'This email looks incomplete — check for @ and the domain (for example name@gmail.com).'
+    const phone = digitsOnly(values.phone)
+    if (!phone) errors.phone = 'Please enter your 10-digit mobile number.'
+    else if (!/^[6-9]\d{9}$/.test(phone)) errors.phone = 'Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9.'
+    const pin = values.postal.replace(/\D/g, '')
+    if (!pin) errors.postal = 'Please enter your 6-digit PIN code.'
+    else if (pin.length !== 6) errors.postal = 'PIN code must be exactly 6 digits.'
+    else if (pinStatus === 'invalid') errors.postal = 'PIN code not found. Please check the 6 digits.'
+    if (!values.address.trim()) errors.address = 'Please enter your address (house/flat number and street).'
+    if (pinStatus !== 'valid' && pin.length === 6) {
+      if (!values.city.trim()) errors.city = 'Please enter your city / district.'
+      if (!values.state.trim()) errors.state = 'Please enter your state.'
+    }
+    return errors
+  }
+
+  function updateField(key: keyof CheckoutFields, value: string) {
+    setForm((current) => ({ ...current, [key]: value }))
+    setFieldErrors((current) => (current[key] ? { ...current, [key]: undefined } : current))
+  }
+
   // Sends the remembered request again, so it works even if the bag has since changed
   // (the order's own stock hold can remove its last units from the bag).
   async function resumePayment() {
@@ -373,6 +401,13 @@ export default function CheckoutPage() {
   async function placeOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!items.length || saving) return
+    const validationErrors = validateForm(form)
+    setFieldErrors(validationErrors)
+    if (Object.keys(validationErrors).length) {
+      setError('Please fix the highlighted fields and try again.')
+      document.querySelector<HTMLElement>('.checkout-page-form .field-error')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
     setError('')
     if (user?.emailVerified && !await confirmAction({ title: 'Place this order?', text: `${formatPrice(subtotal + shipping)} · ${paymentMethod === 'cod' ? 'Cash on delivery' : 'Online payment'}`, confirmLabel: paymentMethod === 'cod' ? 'Yes, place order' : 'Yes, pay now', cancelLabel: 'Not yet' })) return
     setSaving(true)
@@ -466,13 +501,13 @@ export default function CheckoutPage() {
   return <><CheckoutHeader /><main className="store-page narrow-page checkout-page">
     <div className="store-page-heading"><span className="section-kicker">Checkout</span><h1 className="section-title">A few details.</h1><p className="section-intro">Confirm your delivery details and choose how you would like to pay.</p></div>
     {authLoading ? <FormSkeleton label="Preparing secure checkout" /> : <div className="checkout-layout">
-      <form className="checkout-page-form" onSubmit={placeOrder}>
+      <form className="checkout-page-form" onSubmit={placeOrder} noValidate>
         <h2>Delivery address</h2>
         {!user && <><p className="detail-note">Enter your details. We’ll create your ORO customer account securely and verify your email—no password or signup form needed.</p><p className="detail-note">Already have an ORO account? <Link href="/account/signin?next=%2Fcheckout">Sign in</Link></p></>}
         {verificationMessage && <p className="checkout-auth-prompt" role="status">{verificationMessage}</p>}
         {verificationPending && <p className="checkout-auth-prompt" role="status">Waiting for email verification. Keep this checkout open. <button type="button" className="verify-change" onClick={() => void changeEmail()}>Wrong email? Change it</button></p>}
         <div className="checkout-fields">
-          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Address line 1', 'text', 'address-line1'], ['address2', 'Address line 2 (optional)', 'text', 'address-line2'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' || key === 'address2' ? 'full' : ''}`} key={key}>{label}{key === 'phone' ? <span className="checkout-phone-input"><span className="checkout-phone-code">+91</span><input type="tel" autoComplete="tel-national" inputMode="numeric" required minLength={10} maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile number" value={form.phone} onChange={(event) => setForm({ ...form, phone: digitsOnly(event.target.value) })} /></span> : <input type={type} autoComplete={autocomplete} inputMode={key === 'postal' ? 'numeric' : undefined} required={key !== 'address2'} maxLength={key === 'postal' ? 6 : 240} value={form[key]} onChange={(event) => key === 'postal' ? updatePostal(event.target.value) : setForm({ ...form, [key]: event.target.value })} readOnly={(key === 'email' && Boolean(user)) || ((key === 'city' || key === 'state') && pinStatus === 'valid')} />}</label>)}
+          {([['name', 'Full name', 'text', 'name'], ['email', 'Email address', 'email', 'email'], ['phone', 'Mobile number', 'tel', 'tel'], ['postal', 'PIN code', 'text', 'postal-code'], ['address', 'Address line 1', 'text', 'address-line1'], ['address2', 'Address line 2 (optional)', 'text', 'address-line2'], ['city', 'City / District', 'text', 'address-level2'], ['state', 'State', 'text', 'address-level1']] as const).map(([key, label, type, autocomplete]) => <label className={`form-field ${key === 'address' || key === 'address2' ? 'full' : ''}`} key={key}>{label}{key === 'phone' ? <span className="checkout-phone-input"><span className="checkout-phone-code">+91</span><input type="tel" autoComplete="tel-national" inputMode="numeric" required minLength={10} maxLength={10} pattern="[6-9][0-9]{9}" title="Enter a valid 10-digit Indian mobile number" placeholder="10-digit mobile number" aria-invalid={Boolean(fieldErrors.phone)} aria-describedby={fieldErrors.phone ? `checkout-error-${key}` : undefined} value={form.phone} onChange={(event) => updateField('phone', digitsOnly(event.target.value))} onBlur={() => setFieldErrors((current) => ({ ...current, phone: validateForm({ ...form, phone: digitsOnly(form.phone) }).phone }))} /></span> : <input type={type} autoComplete={autocomplete} inputMode={key === 'postal' ? 'numeric' : undefined} required={key !== 'address2'} maxLength={key === 'postal' ? 6 : 240} aria-invalid={Boolean(fieldErrors[key])} aria-describedby={fieldErrors[key] ? `checkout-error-${key}` : undefined} value={form[key]} onChange={(event) => key === 'postal' ? (updatePostal(event.target.value), updateField('postal', event.target.value.replace(/\D/g, '').slice(0, 6))) : updateField(key, event.target.value)} onBlur={() => setFieldErrors((current) => ({ ...current, [key]: validateForm(form)[key] }))} readOnly={(key === 'email' && Boolean(user)) || ((key === 'city' || key === 'state') && pinStatus === 'valid')} />}{fieldErrors[key] && <span className="field-error" id={`checkout-error-${key}`} role="alert">{fieldErrors[key]}</span>}</label>)}
           {pinStatus !== 'idle' && <p className={`checkout-pin-status ${pinStatus}`} role="status">{pinStatus === 'checking' ? 'Checking PIN code…' : pinStatus === 'valid' ? 'PIN code verified. City / district and state filled automatically.' : pinStatus === 'invalid' ? 'PIN code not found. Check the 6 digits and try again.' : 'PIN lookup is unavailable right now. Please type your city and state.'}</p>}
         </div>
         <section className="payment-section" aria-labelledby="payment-heading"><h2 id="payment-heading">Payment</h2><label className={`payment-choice ${paymentMethod === 'cod' ? 'selected' : ''}`}><input type="radio" name="payment" value="cod" checked={paymentMethod === 'cod'} onChange={() => setPaymentMethod('cod')} /> <strong>Cash on delivery</strong><span>Pay in INR when your order arrives</span></label><label className={`payment-choice ${paymentMethod === 'upi' ? 'selected' : ''}`}><input type="radio" name="payment" value="upi" checked={paymentMethod === 'upi'} onChange={() => setPaymentMethod('upi')} /> <strong>UPI / online payment</strong><span className="payment-status">Secure Razorpay checkout</span></label>{paymentMethod === 'upi' && <p className="detail-note">Pay securely using Razorpay. UPI, cards and netbanking availability depends on your Razorpay account settings.</p>}</section>

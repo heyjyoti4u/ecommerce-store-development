@@ -2,13 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import LiquidHeart from '@/components/motion/liquid-heart'
-import { useRouter } from 'next/navigation'
 import { confirmAction } from '@/lib/confirm'
 import { useWishlist } from '@/components/storefront/wishlist-store'
 
 export default function WishlistButton({ productId, className = '', showLabel = false }: { productId: string; className?: string; showLabel?: boolean }) {
-  const router = useRouter()
-  const { ids, ready, signedIn, setSaved } = useWishlist()
+  const { ids, ready, setSaved } = useWishlist()
   const [message, setMessage] = useState('')
   const saved = ids.includes(productId)
 
@@ -20,7 +18,6 @@ export default function WishlistButton({ productId, className = '', showLabel = 
   }, [message])
 
   async function toggle() {
-    if (!signedIn) { router.push(`/account/signin?next=${encodeURIComponent(window.location.pathname)}`); return }
     if (saved && !await confirmAction({ title: 'Remove from wishlist?', confirmLabel: 'Remove', cancelLabel: 'Keep it' })) return
     setMessage('')
     try {
