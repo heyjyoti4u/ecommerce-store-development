@@ -2748,7 +2748,7 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
 .catalog-toolbar .catalog-search-input:focus, .catalog-toolbar .catalog-search-input:focus-visible { outline:0; box-shadow:none; }
 
 /* ── Phone and tablet selling aids ── */
-.tab-bar, .buy-bar, .hm-offers { display:none; }
+.tab-bar, .buy-bar, .hm-deals { display:none; }
 @media (max-width:1024px) {
   .tab-bar { display:block; position:fixed; left:0; right:0; bottom:0; z-index:40; background:#fff; border-top:1px solid #e8e8e8; padding-bottom:env(safe-area-inset-bottom); }
   .tab-bar > div { display:grid; grid-template-columns:repeat(5,1fr); }
@@ -2766,14 +2766,7 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
   .buy-bar > button { flex:0 0 min(48%,260px); min-height:48px; }
   body:has(.buy-bar) { padding-bottom:76px; }
 
-  .hm-offers { display:flex; gap:8px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding-inline:8px; padding:12px 8px 0; }
-  .hm-offers a { flex:0 0 min(62%,240px); scroll-snap-align:start; display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; padding:16px 14px; border-radius:16px; background:#f4f4f4; color:#000; transition:transform .15s; }
-  .hm-offers a:active { transform:scale(.97); }
-  .hm-offers svg { width:38px; height:38px; padding:9px; margin-bottom:6px; border-radius:50%; background:#fff; color:#000; }
-  .hm-offers strong { font-family:'DM Sans Variable',Arial,sans-serif !important; font-weight:600 !important; font-size:14px; line-height:1.25; text-transform:uppercase; }
-  .hm-offers span { font-size:11px; line-height:1.4; }
-  .hm-offers .is-sale { background:#000; }
-  .hm-offers .is-sale strong, .hm-offers .is-sale span { color:#fff; }
+  .hm-deals { display:block; padding:28px 4px 0; }
 }
 @keyframes bar-up { from { transform:translateY(100%); } }
 @keyframes bag-pop { 50% { transform:scale(1.35); } }

@@ -1,10 +1,9 @@
 'use client'
 
-import { discountPercent, FREE_SHIPPING_THRESHOLD, FREE_GIFT_THRESHOLD } from '@/lib/promotions'
-import { formatPrice } from '@/lib/store-products'
+import { discountPercent } from '@/lib/promotions'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, Pause, Play, Tag, Truck, Gift, Banknote } from 'lucide-react'
+import { ArrowRight, Pause, Play } from 'lucide-react'
 import type { Product } from '@/lib/store-products'
 import { isBestseller } from '@/lib/filters'
 import StoreHeader from '@/components/store-header'
@@ -55,7 +54,10 @@ export default function Storefront({ products }: { products: Product[] }) {
   // Each category shows one of its own products; "Everything" takes the last so it differs.
   const tileImage = (item: string) => (item === 'Everything' ? products[products.length - 1] : products.find((product) => product.category === item))?.image
 
-  const topDiscount = Math.max(0, ...products.map((product) => discountPercent(product.price, product.oldPrice)))
+  // The four biggest markdowns; an even number keeps the two-column grid full.
+  const marked = products.filter((product) => discountPercent(product.price, product.oldPrice) > 0)
+    .sort((a, b) => discountPercent(b.price, b.oldPrice) - discountPercent(a.price, a.oldPrice))
+  const deals = marked.slice(0, marked.length >= 4 ? 4 : 2)
 
   async function subscribe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -77,12 +79,10 @@ export default function Storefront({ products }: { products: Product[] }) {
       <StoreHeader />
       <Hero />
 
-      <div className="hm-offers" aria-label="Current offers">
-        {topDiscount > 0 && <Link href="/sale" className="is-sale"><Tag size={20} /><strong>Up to {topDiscount}% off</strong><span>Shop the sale →</span></Link>}
-        <Link href="/products"><Truck size={20} /><strong>Free shipping</strong><span>On orders from {formatPrice(FREE_SHIPPING_THRESHOLD)}</span></Link>
-        <Link href="/products"><Gift size={20} /><strong>Free gift</strong><span>Choose one at {formatPrice(FREE_GIFT_THRESHOLD)}</span></Link>
-        <Link href="/shipping"><Banknote size={20} /><strong>Cash on delivery</strong><span>With 7-day returns</span></Link>
-      </div>
+      {deals.length >= 2 && <section className="hm-deals" aria-labelledby="deals-title">
+        <div className="hm-head"><h2 id="deals-title">Price drop</h2><Link href="/sale">View all</Link></div>
+        <div className="product-grid">{deals.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+      </section>}
 
       <section className="hm-statement">
         <h2>Clothes you can live in</h2>
