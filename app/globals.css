@@ -2930,3 +2930,14 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
 @media (min-width:769px) {
   .home-cat-tiles { display:none; }
 }
+
+/* Tag banners — FINAL: hidden on PC/laptop (>768px) with !important so no
+   later/older rule can show them there. Only mobile + tablet (<=768px). */
+@media (min-width:769px) {
+  .home-cat-tiles, .shop-cat-tiles { display:none !important; }
+}
+
+/* Tag banners FINAL: hidden on PC/laptop above 768px, mobile/tablet only. */
+@media (min-width:769px) {
+  .home-cat-tiles, .shop-cat-tiles { display:none !important; }
+}
