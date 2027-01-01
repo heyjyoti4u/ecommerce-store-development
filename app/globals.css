@@ -2790,3 +2790,28 @@ body :is(h1,h2,h3,.brand,.shop-title,.hm-cover strong), body :is(h1,h2,h3,.brand
 }
 @keyframes bar-up { from { transform:translateY(100%); } }
 @keyframes bag-pop { 50% { transform:scale(1.35); } }
+
+/* ── Mobile polish (2027-01-01): clean hero, roomier bottom nav, tidy footer ── */
+@media (max-width:1024px) {
+  /* Hero slide dashes + pause: hidden on phones/tablets for a clean full-photo hero.
+     Slides still auto-rotate. Desktop keeps them. */
+  .hm-dots { display:none; }
+
+  /* Bottom tab bar: a little taller with bigger touch targets (was 56px). */
+  .tab-bar div > * { min-height:64px; gap:4px; font-size:12px; }
+  .tab-bar b { top:8px; }
+  body:has(.tab-bar) { padding-bottom:calc(64px + env(safe-area-inset-bottom)); }
+  body:has(.tab-nudge) { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
+
+  /* Footer on mobile: brand on top, then three neat grouped columns
+     (Shop / Help / About incl. Our story) instead of one wrapped link row. */
+  .footer { padding:32px 20px 20px; }
+  .footer .footer-top { display:grid; grid-template-columns:1fr 1fr 1fr; gap:24px 14px; padding-bottom:20px; }
+  .footer .footer-top > :first-child { grid-column:1 / -1; width:auto; margin-bottom:0; }
+  .footer .footer-note { display:block; max-width:none; font-size:13px; margin-top:10px; }
+  .footer .footer-top > :first-child button { display:inline-flex; margin-top:14px; }
+  .footer .footer-col { display:block; min-width:0; }
+  .footer .footer-col h2 { display:block; font-size:12px; margin:0 0 10px; }
+  .footer .footer-col a { display:block; font-size:13px; margin:9px 0; }
+  .footer .footer-bottom { flex-direction:row; justify-content:space-between; align-items:center; gap:10px; font-size:11.5px; padding-top:14px; }
+}
